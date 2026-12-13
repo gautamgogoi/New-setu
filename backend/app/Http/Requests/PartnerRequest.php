@@ -54,7 +54,7 @@ class PartnerRequest extends FormRequest
             'master_distributor_id' => ['nullable', 'integer', 'exists:master_distributors,id'],
             'documents' => ['nullable', 'array', 'max:20'],
             'documents.*' => ['nullable'],
-            'documents.*.file' => ['nullable', 'file', 'max:5120'],
+            'documents.*.file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:5120'],
             'documents.*.doc_type' => ['nullable', 'string', 'max:60'],
         ];
     }
