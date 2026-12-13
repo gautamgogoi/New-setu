@@ -133,6 +133,7 @@ export default function NewApplicationPage() {
 
   const catalogueRows = catalogue.data?.data ?? [];
   const service = serviceDetail.data?.data.service ?? null;
+  const applicationMetadata = serviceDetail.data?.data.application_metadata;
 
   // When the partner clicks Apply from a marketplace service/product, restore
   // that selection directly instead of asking them to select it a second time.
