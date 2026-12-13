@@ -86,6 +86,8 @@ const STATUS_OPTIONS = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED", "INACTIV
 const CENTRE_TYPES = ["RETAIL_CENTRE", "KIOSK", "BRANCH", "AUTHORISED_CENTRE"];
 
 type RegisterPayload = {
+  partner_type: "retail_partner" | "distributor" | "master_distributor";
+  master_distributor_id: string;
   business_name: string;
   owner_name: string;
   email: string;
@@ -99,6 +101,8 @@ type RegisterPayload = {
 };
 
 const EMPTY_FORM: RegisterPayload = {
+  partner_type: "retail_partner",
+  master_distributor_id: "",
   business_name: "",
   owner_name: "",
   email: "",
@@ -135,6 +139,7 @@ export default function AdminPartnersPage() {
   })}`;
 
   const partners = useResource<Paginated<Partner>>(path);
+  const masterDistributors = useResource<Paginated<{ id: number; name: string; status?: string }>>("/master-distributors");
 
   const detail = useResource<PartnerDetailsResponse>(detailId ? `/partners/${detailId}` : null);
   const detailPartner = detail.data?.partner;
@@ -152,8 +157,34 @@ export default function AdminPartnersPage() {
     setFormError(null);
     setFieldErrors({});
     try {
-      await api<Partner>("/partners", { method: "POST", body: form });
-      toast.success("Partner registered successfully");
+      if (form.partner_type === "retail_partner") {
+        const { partner_type, master_distributor_id, ...partnerPayload } = form;
+        await api<Partner>("/partners", { method: "POST", body: partnerPayload });
+      } else if (form.partner_type === "distributor") {
+        await api("/distributors", {
+          method: "POST",
+          body: {
+            name: form.business_name,
+            mobile: form.mobile,
+            email: form.email || undefined,
+            state: form.state,
+            district: form.district,
+            master_distributor_id: form.master_distributor_id ? Number(form.master_distributor_id) : undefined,
+          },
+        });
+      } else {
+        await api("/master-distributors", {
+          method: "POST",
+          body: {
+            name: form.business_name,
+            mobile: form.mobile,
+            email: form.email || undefined,
+            state: form.state,
+            district: form.district,
+          },
+        });
+      }
+      toast.success("Network partner registered successfully");
       setRegisterOpen(false);
       setForm(EMPTY_FORM);
       await partners.reload();
@@ -239,7 +270,22 @@ export default function AdminPartnersPage() {
                       <InlineError message={formError} />
                     </div>
                   ) : null}
-                  <Field label="Business name" htmlFor="p-business" required error={fieldErrors.business_name}>
+                  <Field label="Partner type" htmlFor="p-role" required>
+                    <Select
+                      value={form.partner_type}
+                      onValueChange={(v) => update("partner_type", v as RegisterPayload["partner_type"])}
+                    >
+                      <SelectTrigger id="p-role" className="h-11 w-full">
+                        <SelectValue placeholder="Select partner type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="retail_partner">Retail Partner</SelectItem>
+                        <SelectItem value="distributor">Distributor</SelectItem>
+                        <SelectItem value="master_distributor">Master Distributor</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label={form.partner_type === "retail_partner" ? "Business name" : "Name"} htmlFor="p-business" required error={fieldErrors.business_name}>
                     <Input
                       id="p-business"
                       value={form.business_name}
@@ -248,7 +294,7 @@ export default function AdminPartnersPage() {
                       required
                     />
                   </Field>
-                  <Field label="Owner name" htmlFor="p-owner" required error={fieldErrors.owner_name}>
+                  {form.partner_type === "retail_partner" ? <Field label="Owner name" htmlFor="p-owner" required error={fieldErrors.owner_name}>
                     <Input
                       id="p-owner"
                       value={form.owner_name}
@@ -256,7 +302,7 @@ export default function AdminPartnersPage() {
                       className="h-11 text-base"
                       required
                     />
-                  </Field>
+                  </Field> : null}
                   <Field label="Email" htmlFor="p-email" error={fieldErrors.email}>
                     <Input
                       id="p-email"
@@ -276,7 +322,7 @@ export default function AdminPartnersPage() {
                       required
                     />
                   </Field>
-                  <Field label="Centre type" htmlFor="p-type">
+                  {form.partner_type === "retail_partner" ? <Field label="Centre type" htmlFor="p-type">
                     <Select
                       value={form.centre_type}
                       onValueChange={(v) => update("centre_type", v)}
@@ -292,7 +338,21 @@ export default function AdminPartnersPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </Field> : null}
+                  {form.partner_type === "distributor" ? (
+                    <Field label="Parent Master Distributor" htmlFor="p-master" required>
+                      <Select value={form.master_distributor_id} onValueChange={(v) => update("master_distributor_id", v)}>
+                        <SelectTrigger id="p-master" className="h-11 w-full">
+                          <SelectValue placeholder="Select Master Distributor" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(masterDistributors.data?.data ?? []).map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  ) : null}
                   <Field label="State" htmlFor="p-state" error={fieldErrors.state}>
                     <Input
                       id="p-state"
@@ -309,7 +369,7 @@ export default function AdminPartnersPage() {
                       className="h-11 text-base"
                     />
                   </Field>
-                  <Field label="PIN code" htmlFor="p-pincode" error={fieldErrors.pincode}>
+                  {form.partner_type === "retail_partner" ? <Field label="PIN code" htmlFor="p-pincode" error={fieldErrors.pincode}>
                     <Input
                       id="p-pincode"
                       inputMode="numeric"
@@ -318,23 +378,23 @@ export default function AdminPartnersPage() {
                       onChange={(e) => update("pincode", e.target.value)}
                       className="h-11 text-base"
                     />
-                  </Field>
-                  <Field label="PAN" htmlFor="p-pan" error={fieldErrors.pan_number}>
+                  </Field> : null}
+                  {form.partner_type === "retail_partner" ? <Field label="PAN" htmlFor="p-pan" error={fieldErrors.pan_number}>
                     <Input
                       id="p-pan"
                       value={form.pan_number}
                       onChange={(e) => update("pan_number", e.target.value.toUpperCase())}
                       className="h-11 text-base"
                     />
-                  </Field>
-                  <Field label="Address" htmlFor="p-address" className="sm:col-span-2">
+                  </Field> : null}
+                  {form.partner_type === "retail_partner" ? <Field label="Address" htmlFor="p-address" className="sm:col-span-2">
                     <Textarea
                       id="p-address"
                       value={form.address}
                       onChange={(e) => update("address", e.target.value)}
                       className="min-h-20 text-base"
                     />
-                  </Field>
+                  </Field> : null}
                   <DialogFooter className="sm:col-span-2">
                     <Button
                       type="button"
