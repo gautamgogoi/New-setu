@@ -168,7 +168,7 @@ class NotificationController extends Controller
                     });
                     $notification->status = 'sent';
                     $notification->sent_at = now();
-                } catch (\\Throwable $exception) {
+                } catch (\Throwable $exception) {
                     report($exception);
                     $error = 'Email delivery failed. Check the configured SMTP mailer.';
                     $notification->status = 'failed';
