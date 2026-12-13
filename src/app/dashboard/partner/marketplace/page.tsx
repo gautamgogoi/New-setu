@@ -105,18 +105,28 @@ export default function PartnerMarketplacePage() {
                 const Icon = iconFor(category.name);
                 return (
                   <button key={category.id} type="button" onClick={() => openCategory(category)} className="group text-left">
-                    <Card className={`h-full overflow-hidden rounded-2xl border bg-gradient-to-br ${palettes[index % palettes.length]} transition-all duration-200 hover:-translate-y-1 hover:shadow-lg`}>
-                      <CardContent className="relative flex min-h-[142px] items-center gap-4 p-5">
-                        <div className="absolute -right-7 -top-7 size-28 rounded-full bg-white/35 transition-transform duration-300 group-hover:scale-125" />
-                        <div className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-slate-800 shadow-sm">
-                          <Icon className="size-7" strokeWidth={1.8} />
+                    <Card className={`h-full overflow-hidden rounded-[1.4rem] border bg-gradient-to-br ${palettes[index % palettes.length]} shadow-sm transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-xl`}>
+                      <CardContent className="relative flex min-h-[190px] flex-col justify-between overflow-hidden p-5 sm:p-6">
+                        <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full border-[22px] border-white/25 transition-transform duration-500 group-hover:scale-110" />
+                        <div className="pointer-events-none absolute -bottom-16 -right-4 size-36 rounded-full bg-white/30 blur-2xl" />
+                        <div className="relative flex items-start justify-between gap-3">
+                          <div className="flex size-14 items-center justify-center rounded-2xl border border-white/80 bg-white/85 text-slate-800 shadow-md transition-transform duration-300 group-hover:rotate-[-5deg] group-hover:scale-105">
+                            <Icon className="size-7" strokeWidth={1.8} />
+                          </div>
+                          <span className="rounded-full border border-white/70 bg-white/65 px-3 py-1 text-[11px] font-semibold text-slate-700 shadow-sm">
+                            {category.services_count} {category.services_count === 1 ? "service" : "services"}
+                          </span>
                         </div>
-                        <div className="relative min-w-0 flex-1">
-                          <h3 className="line-clamp-2 text-base font-bold leading-snug text-slate-900">{category.name}</h3>
-                          {category.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">{category.description}</p> : null}
-                          <div className="mt-3 flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-slate-600">{category.services_count} {category.services_count === 1 ? "service" : "services"}</span>
-                            <span className="flex size-8 items-center justify-center rounded-full bg-white/80 text-slate-700 shadow-sm transition-all group-hover:translate-x-1 group-hover:bg-white"><ArrowRight className="size-4" /></span>
+                        <div className="relative mt-7">
+                          <h3 className="text-lg font-extrabold leading-tight tracking-tight text-slate-950">{category.name}</h3>
+                          <p className="mt-1.5 line-clamp-2 min-h-9 text-xs leading-relaxed text-slate-700">
+                            {category.description || `Explore available ${category.name.toLowerCase()} services and products.`}
+                          </p>
+                          <div className="mt-4 flex items-center justify-between">
+                            <span className="text-xs font-bold uppercase tracking-[0.12em] text-slate-700">Explore category</span>
+                            <span className="flex size-9 items-center justify-center rounded-full bg-slate-950 text-white shadow-md transition-all duration-300 group-hover:translate-x-1 group-hover:bg-slate-800">
+                              <ArrowRight className="size-4" />
+                            </span>
                           </div>
                         </div>
                       </CardContent>
