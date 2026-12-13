@@ -66,7 +66,7 @@ import {
   TableWrap,
   useResource,
 } from "@/components/dashboard/shared";
-import type { Application, Partner, WalletSummary } from "@/components/dashboard/types";
+import type { Application, Partner } from "@/components/dashboard/types";
 
 type PartnerDetailsResponse = {
   partner: Partner;
@@ -77,6 +77,10 @@ type PartnerDetailsResponse = {
     original_name?: string | null;
     status?: string | null;
   }>;
+  wallet?: { main_balance?: number; commission_balance?: number };
+  applications?: Application[];
+  application_count?: number;
+  commission?: { total?: number; credited?: number; eligible?: number; transactions_count?: number; wallet_balance?: number };
 };
 
 const STATUS_OPTIONS = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED", "INACTIVE"];
@@ -135,10 +139,6 @@ export default function AdminPartnersPage() {
 
   const detail = useResource<PartnerDetailsResponse>(detailId ? `/partners/${detailId}` : null);
   const detailPartner = detail.data?.partner;
-  const wallet = useResource<WalletSummary>(detailId ? `/partners/${detailId}/wallet` : null);
-  const apps = useResource<Paginated<Application>>(
-    detailId ? `/partners/${detailId}/applications` : null,
-  );
 
   React.useEffect(() => {
     void Promise.resolve().then(() => {
@@ -579,40 +579,32 @@ export default function AdminPartnersPage() {
                 </SectionCard>
 
                 <SectionCard title="Wallet">
-                  {wallet.loading ? (
-                    <TableSkeleton rows={2} cols={2} />
-                  ) : wallet.error ? (
-                    <InlineError message={wallet.error} />
-                  ) : (
-                    <dl className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <dt className="text-muted-foreground">Balance</dt>
-                        <dd className="font-semibold">{formatINR(wallet.data?.balance ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Available</dt>
-                        <dd>{formatINR(wallet.data?.available ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Pending</dt>
-                        <dd>{formatINR(wallet.data?.pending ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Commission credited</dt>
-                        <dd>{formatINR(wallet.data?.total_credited_commission ?? 0)}</dd>
-                      </div>
-                    </dl>
-                  )}
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Main wallet balance</dt>
+                      <dd className="font-semibold">{formatINR(detail.data.wallet?.main_balance ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission wallet balance</dt>
+                      <dd>{formatINR(detail.data.wallet?.commission_balance ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission credited</dt>
+                      <dd>{formatINR(detail.data.commission?.credited ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission eligible</dt>
+                      <dd>{formatINR(detail.data.commission?.eligible ?? 0)}</dd>
+                    </div>
+                  </dl>
                 </SectionCard>
 
                 <SectionCard title="Applications">
-                  {apps.loading ? (
-                    <TableSkeleton rows={3} cols={2} />
-                  ) : (apps.data?.data?.length ?? 0) === 0 ? (
+                  {(detail.data.applications?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">No applications yet.</p>
                   ) : (
                     <ul className="space-y-2">
-                      {apps.data?.data.map((app) => (
+                      {detail.data.applications?.map((app) => (
                         <li
                           key={app.id}
                           className="flex items-center justify-between gap-3 rounded-lg border p-3"
