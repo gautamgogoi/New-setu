@@ -32,7 +32,7 @@ export function ServiceCard({
   const partner = card.charges.partner;
   const commission = card.commission;
 
-  const href = `/dashboard/partner/marketplace/${card.service_id}`;
+  const href = `/dashboard/partner/marketplace/${card.service_id}${card.product_id ? `?product_id=${card.product_id}` : ""}`;
 
   return (
     <Card className={cn("gap-3 overflow-hidden py-4", className)}>
