@@ -6,10 +6,9 @@ Laravel API as a PHP application on `api.setuserve.com`.
 
 For the VPS variant, see `README_DEPLOYMENT.md`.
 
-> **Read this first.** The previous Hostinger build failed because the build
-> process was killed by the memory limiter, not because of a code error. The
-> root cause and the fix are documented in `BUILD_VERIFICATION_REPORT.md`. The
-> build now completes in roughly 16 seconds of compile time.
+> **Read this first.** Hostinger's latest build report identified a
+> Turbopack/Tailwind PostCSS worker crash when the build ran with Bun. Use npm
+> with the committed `package-lock.json`; do not use or upload a Bun lockfile.
 
 ---
 
@@ -92,9 +91,8 @@ The failed deployment left artefacts on the Hostinger side. Delete them through
    `package-lock.json`) and runs the build.
 
 > **Use `npm`, not `bun`, on Hostinger.** `package-lock.json` is the
-> deployment source of truth. The repository also contains `bun.lock` for
-> local development, but the Hostinger build must use the npm lockfile so the
-> installed tree is reproducible.
+> deployment source of truth, and no Bun lockfile is tracked. The package
+> supports Node.js `>=20.9.0`, including Hostinger's Node 22.x runtime.
 
 ### Option B — upload the prebuilt package
 
