@@ -2,310 +2,160 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Filter, Layers3, Megaphone, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, BriefcaseBusiness, CarFront, GraduationCap,
+  HeartPulse, Home, Landmark, Layers3, Search, ShieldCheck, ShoppingBag,
+  Smartphone, Wallet, Plane, FileText,
+} from "lucide-react";
 
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  EmptyState, ErrorBanner, LoadingBlock, PageHeader, Pager, RefreshButton,
-  SectionCard, useResource,
-} from "@/components/dashboard/shared";
+import { EmptyState, ErrorBanner, LoadingBlock, PageHeader, RefreshButton } from "@/components/dashboard/shared";
 import { ServiceCardGrid } from "@/components/dashboard/service-card";
-import {
-  MARKETPLACE_SORTS, type MarketplaceBanner, type MarketplaceCard,
-  type MarketplaceCategory, type MarketplaceFacets, type MarketplaceHome,
-} from "@/components/dashboard/marketplace-types";
+import { type MarketplaceCard, type MarketplaceCategory } from "@/components/dashboard/marketplace-types";
 
-const ALL = "all";
-type CatalogueMeta = { current_page: number; last_page: number; total: number };
+const iconFor = (name: string) => {
+  const value = name.toLowerCase();
+  if (/loan|bank|finance|credit|money/.test(value)) return Landmark;
+  if (/vehicle|car|auto|transport/.test(value)) return CarFront;
+  if (/mobile|digital|technology|telecom/.test(value)) return Smartphone;
+  if (/health|medical|hospital/.test(value)) return HeartPulse;
+  if (/education|study|school/.test(value)) return GraduationCap;
+  if (/insurance|protection/.test(value)) return ShieldCheck;
+  if (/home|property|real estate/.test(value)) return Home;
+  if (/travel|tour/.test(value)) return Plane;
+  if (/shopping|ecommerce|product/.test(value)) return ShoppingBag;
+  if (/wallet|payment|bill/.test(value)) return Wallet;
+  if (/document|certificate|government/.test(value)) return FileText;
+  if (/business|enterprise/.test(value)) return BriefcaseBusiness;
+  return Layers3;
+};
+
+const palettes = [
+  "from-sky-500/15 via-cyan-500/10 to-blue-500/5 border-sky-200/70",
+  "from-violet-500/15 via-fuchsia-500/10 to-purple-500/5 border-violet-200/70",
+  "from-emerald-500/15 via-teal-500/10 to-green-500/5 border-emerald-200/70",
+  "from-amber-500/15 via-orange-500/10 to-yellow-500/5 border-amber-200/70",
+  "from-rose-500/15 via-pink-500/10 to-red-500/5 border-rose-200/70",
+  "from-indigo-500/15 via-blue-500/10 to-sky-500/5 border-indigo-200/70",
+];
 
 export default function PartnerMarketplacePage() {
+  const [selectedCategory, setSelectedCategory] = React.useState<MarketplaceCategory | null>(null);
   const [search, setSearch] = React.useState("");
-  const [debouncedSearch, setDebouncedSearch] = React.useState("");
-  const [searchScope, setSearchScope] = React.useState("all");
-  const [categoryId, setCategoryId] = React.useState(ALL);
-  const [serviceType, setServiceType] = React.useState(ALL);
-  const [providerId, setProviderId] = React.useState(ALL);
-  const [tagId, setTagId] = React.useState(ALL);
-  const [maxCharge, setMaxCharge] = React.useState("");
-  const [sort, setSort] = React.useState("newest");
-  const [freeOnly, setFreeOnly] = React.useState(false);
-  const [page, setPage] = React.useState(1);
-  const [showFilters, setShowFilters] = React.useState(false);
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
-  const home = useResource<{ data: MarketplaceHome }>("/partner/marketplace/sections");
   const categories = useResource<{ data: MarketplaceCategory[] }>("/partner/marketplace/categories");
-  const facets = useResource<{ data: MarketplaceFacets }>("/partner/marketplace/facets");
-
   const params = new URLSearchParams({
-    ...(categoryId !== ALL ? { category_id: categoryId } : {}),
-    ...(debouncedSearch ? { search: debouncedSearch } : {}),
-    ...(searchScope !== ALL ? { search_scope: searchScope } : {}),
-    ...(serviceType !== ALL ? { service_type: serviceType } : {}),
-    ...(providerId !== ALL ? { provider_id: providerId } : {}),
-    ...(tagId !== ALL ? { tag_id: tagId } : {}),
-    ...(maxCharge.trim() ? { max_customer_charge: maxCharge.trim() } : {}),
-    ...(freeOnly ? { free_only: "1" } : {}),
-    sort, page: String(page), per_page: "24",
+    ...(selectedCategory ? { category_id: String(selectedCategory.id) } : {}),
+    ...(search.trim() ? { search: search.trim() } : {}),
+    sort: "popular",
+    per_page: "100",
   });
-  const catalogue = useResource<{ data: MarketplaceCard[]; meta: CatalogueMeta }>(
-    `/partner/marketplace/catalogue?${params.toString()}`,
+  const catalogue = useResource<{ data: MarketplaceCard[] }>(
+    selectedCategory ? `/partner/marketplace/catalogue?${params.toString()}` : null,
   );
-
-  const sections = home.data?.data.sections ?? [];
-  const banners = home.data?.data.banners ?? [];
   const categoryList = categories.data?.data ?? [];
-  const facetData = facets.data?.data;
   const cards = catalogue.data?.data ?? [];
-  const meta = catalogue.data?.meta;
-  const hasFilters = Boolean(
-    debouncedSearch || categoryId !== ALL || serviceType !== ALL ||
-    providerId !== ALL || tagId !== ALL || freeOnly || maxCharge.trim(),
-  );
-  const activeCount = [
-    Boolean(debouncedSearch), categoryId !== ALL, serviceType !== ALL,
-    providerId !== ALL, tagId !== ALL, freeOnly, Boolean(maxCharge.trim()),
-  ].filter(Boolean).length;
 
-  const clearFilters = () => {
-    setSearch(""); setDebouncedSearch(""); setSearchScope("all");
-    setCategoryId(ALL); setServiceType(ALL); setProviderId(ALL);
-    setTagId(ALL); setFreeOnly(false); setMaxCharge(""); setSort("newest");
-    setPage(1);
-  };
-
-  const chooseCategory = (id: string) => {
-    setCategoryId(id);
-    setPage(1);
+  const openCategory = (category: MarketplaceCategory) => {
+    setSearch("");
+    setSelectedCategory(category);
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Service Marketplace"
-        description="Discover services, compare customer charges and view partner commission details."
-        actions={
-          <RefreshButton
-            onClick={() => { void home.reload(); void categories.reload(); void facets.reload(); void catalogue.reload(); }}
-            pending={catalogue.loading}
-          />
-        }
+        description="Explore trusted services and products available to your partner centre."
+        actions={<RefreshButton onClick={() => { void categories.reload(); if (selectedCategory) void catalogue.reload(); }} pending={categories.loading || catalogue.loading} />}
       />
 
-      {home.error ? <ErrorBanner message={home.error} onRetry={() => void home.reload()} /> : null}
-      {banners.length ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {banners.map((banner) => <MarketplaceBannerCard key={banner.id} banner={banner} />)}
-        </div>
-      ) : null}
-
-      <Card className="overflow-hidden border-border/70 shadow-sm">
-        <CardContent className="space-y-3 p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Search className="size-4 text-primary" aria-hidden />
-            Find the right service
-          </div>
-          <form
-            role="search"
-            className="flex flex-col gap-2 sm:flex-row"
-            onSubmit={(event) => { event.preventDefault(); setDebouncedSearch(search.trim()); setPage(1); }}
-          >
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input
-                value={search}
-                onChange={(event) => { setSearch(event.target.value); setPage(1); }}
-                placeholder="Search service, provider or keyword…"
-                aria-label="Search services"
-                className="h-12 pl-9 text-base"
-              />
-              {search ? (
-                <button type="button" onClick={() => { setSearch(""); setDebouncedSearch(""); setPage(1); }} className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted" aria-label="Clear search">
-                  <X className="size-4" />
-                </button>
-              ) : null}
-            </div>
-            <Button type="submit" className="h-12 sm:px-7">Search services</Button>
-            <Button type="button" variant="outline" className="h-12" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
-              <SlidersHorizontal className="size-4" aria-hidden />
-              Filters{activeCount ? <span className="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-xs text-primary-foreground">{activeCount}</span> : null}
-            </Button>
-          </form>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">Search in</span>
-            <Select value={searchScope} onValueChange={(value) => { setSearchScope(value); setPage(1); }}>
-              <SelectTrigger className="h-9 w-full sm:w-56"><SelectValue placeholder="All fields" /></SelectTrigger>
-              <SelectContent>
-                {(facetData?.search_scopes ?? []).map((scope) => <SelectItem key={scope.value} value={scope.value}>{scope.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            {facets.error ? <span className="text-xs text-muted-foreground">Some search options are temporarily unavailable.</span> : null}
-          </div>
-        </CardContent>
-      </Card>
-
-      <section aria-label="Browse services by category" className="space-y-3">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Explore catalogue</p>
-            <h2 className="mt-1 text-lg font-semibold sm:text-xl">Browse by category</h2>
-            <p className="text-sm text-muted-foreground">Choose a category to narrow down the services.</p>
-          </div>
-          <span className="shrink-0 text-xs text-muted-foreground">{categoryList.length} categories</span>
-        </div>
-        {categories.loading && !categoryList.length ? <LoadingBlock label="Loading categories" /> : null}
-        {categories.error ? <ErrorBanner message={categories.error} onRetry={() => void categories.reload()} /> : null}
-        {categoryList.length ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            <CategoryTile label="All services" count={categoryList.reduce((n, c) => n + (c.services_count || 0), 0)} active={categoryId === ALL} onClick={() => chooseCategory(ALL)} />
-            {categoryList.map((category) => (
-              <CategoryTile key={category.id} label={category.name} count={category.services_count} active={categoryId === String(category.id)} onClick={() => chooseCategory(String(category.id))} />
-            ))}
-          </div>
-        ) : null}
-      </section>
-
-      {showFilters ? (
-        <Card className="border-primary/20 bg-muted/20">
-          <CardContent className="space-y-4 p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 font-semibold"><Filter className="size-4" /> Refine results</div>
-              <Button variant="ghost" size="sm" onClick={clearFilters} disabled={!hasFilters && sort === "newest"}>Reset all</Button>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <FilterSelect label="Category" value={categoryId} onChange={chooseCategory}>
-                <SelectItem value={ALL}>All categories</SelectItem>
-                {categoryList.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
-              </FilterSelect>
-              <FilterSelect label="Service type" value={serviceType} onChange={(v) => { setServiceType(v); setPage(1); }}>
-                <SelectItem value={ALL}>All service types</SelectItem>
-                {(facetData?.service_types ?? []).map((v) => <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>)}
-              </FilterSelect>
-              <FilterSelect label="Provider" value={providerId} onChange={(v) => { setProviderId(v); setPage(1); }}>
-                <SelectItem value={ALL}>All providers</SelectItem>
-                {(facetData?.providers ?? []).map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.name} ({v.services_count})</SelectItem>)}
-              </FilterSelect>
-              <FilterSelect label="Tag" value={tagId} onChange={(v) => { setTagId(v); setPage(1); }}>
-                <SelectItem value={ALL}>All tags</SelectItem>
-                {(facetData?.tags ?? []).map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>)}
-              </FilterSelect>
-              <div className="space-y-1.5">
-                <label htmlFor="marketplace-max-charge" className="text-xs font-medium text-muted-foreground">Maximum customer charge (₹)</label>
-                <Input id="marketplace-max-charge" type="number" inputMode="decimal" min="0" step="1" value={maxCharge} onChange={(e) => { setMaxCharge(e.target.value); setPage(1); }} placeholder={facetData ? `Up to ₹${facetData.price_range.max}` : "Any amount"} className="h-11 bg-background" />
+      {!selectedCategory ? (
+        <section className="space-y-5">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white shadow-sm sm:p-8">
+            <div className="pointer-events-none absolute -right-12 -top-16 size-64 rounded-full border-[36px] border-white/5" />
+            <div className="pointer-events-none absolute -bottom-24 right-24 size-56 rounded-full bg-cyan-400/10 blur-3xl" />
+            <div className="relative max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">Partner service hub</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">What are you looking for today?</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100/80">Choose a category to explore its services, products, charges and partner benefits.</p>
+              <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-blue-50">
+                <Layers3 className="size-4" /> {categoryList.length} service categories
               </div>
-              <FilterSelect label="Sort results" value={sort} onChange={(v) => { setSort(v); setPage(1); }}>
-                {MARKETPLACE_SORTS.map((v) => <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>)}
-              </FilterSelect>
             </div>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={freeOnly} onChange={(e) => { setFreeOnly(e.target.checked); setPage(1); }} className="size-4 rounded border-input accent-primary" />
-              Show free services only
-            </label>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {hasFilters ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Active filters:</span>
-          {debouncedSearch ? <ActiveChip label={`Search: ${debouncedSearch}`} onRemove={() => { setSearch(""); setDebouncedSearch(""); setPage(1); }} /> : null}
-          {categoryId !== ALL ? <ActiveChip label={categoryList.find((c) => String(c.id) === categoryId)?.name ?? "Category"} onRemove={() => chooseCategory(ALL)} /> : null}
-          {serviceType !== ALL ? <ActiveChip label={serviceType} onRemove={() => setServiceType(ALL)} /> : null}
-          {providerId !== ALL ? <ActiveChip label={facetData?.providers.find((v) => String(v.id) === providerId)?.name ?? "Provider"} onRemove={() => setProviderId(ALL)} /> : null}
-          {tagId !== ALL ? <ActiveChip label={facetData?.tags.find((v) => String(v.id) === tagId)?.name ?? "Tag"} onRemove={() => setTagId(ALL)} /> : null}
-          {freeOnly ? <ActiveChip label="Free only" onRemove={() => setFreeOnly(false)} /> : null}
-          {maxCharge ? <ActiveChip label={`Up to ₹${maxCharge}`} onRemove={() => setMaxCharge("")} /> : null}
-          <button type="button" onClick={clearFilters} className="px-2 py-1 text-xs font-medium text-primary hover:underline">Clear all</button>
-        </div>
-      ) : null}
-
-      {!hasFilters && home.loading && !sections.length ? <LoadingBlock label="Loading marketplace sections…" /> : null}
-      {!hasFilters ? sections.map((section) => (
-        <SectionCard key={section.id} title={section.title} description={section.description ?? undefined}>
-          {section.services.length ? <ServiceCardGrid cards={section.services} /> : <p className="text-sm text-muted-foreground">No services have been added to this section yet.</p>}
-        </SectionCard>
-      )) : null}
-
-      <SectionCard title={hasFilters ? "Matching services" : "All services"} description="Published services available to your partner account.">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">{meta ? `${meta.total} service${meta.total === 1 ? "" : "s"} found` : "Browse the published catalogue"}</p>
-          {catalogue.loading ? <span className="text-xs text-muted-foreground">Updating results…</span> : null}
-        </div>
-        {catalogue.error ? <ErrorBanner message={catalogue.error} onRetry={() => void catalogue.reload()} /> : null}
-        {catalogue.loading && !cards.length ? <LoadingBlock label="Loading services…" /> : null}
-        {!catalogue.loading && !catalogue.error && !cards.length ? (
-          <EmptyState title="No matching services found" description="Try another keyword or remove one or more filters to see more services." action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Clear all filters</Button> : undefined} />
-        ) : null}
-        {cards.length ? (
-          <div className="space-y-4">
-            <ServiceCardGrid cards={cards} />
-            {meta ? <Pager currentPage={meta.current_page} lastPage={meta.last_page} total={meta.total} onPageChange={setPage} /> : null}
           </div>
-        ) : null}
-      </SectionCard>
+
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Explore</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight">Browse categories</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Select a category to see what’s available.</p>
+            </div>
+          </div>
+
+          {categories.loading && !categoryList.length ? <LoadingBlock label="Loading categories…" /> : null}
+          {categories.error ? <ErrorBanner message={categories.error} onRetry={() => void categories.reload()} /> : null}
+          {!categories.loading && !categories.error && !categoryList.length ? (
+            <EmptyState title="No categories available" description="Published service categories will appear here." />
+          ) : null}
+
+          {categoryList.length ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {categoryList.map((category, index) => {
+                const Icon = iconFor(category.name);
+                return (
+                  <button key={category.id} type="button" onClick={() => openCategory(category)} className="group text-left">
+                    <Card className={`h-full overflow-hidden rounded-2xl border bg-gradient-to-br ${palettes[index % palettes.length]} transition-all duration-200 hover:-translate-y-1 hover:shadow-lg`}>
+                      <CardContent className="relative flex min-h-[142px] items-center gap-4 p-5">
+                        <div className="absolute -right-7 -top-7 size-28 rounded-full bg-white/35 transition-transform duration-300 group-hover:scale-125" />
+                        <div className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl border border-white/70 bg-white/80 text-slate-800 shadow-sm">
+                          <Icon className="size-7" strokeWidth={1.8} />
+                        </div>
+                        <div className="relative min-w-0 flex-1">
+                          <h3 className="line-clamp-2 text-base font-bold leading-snug text-slate-900">{category.name}</h3>
+                          {category.description ? <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">{category.description}</p> : null}
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-slate-600">{category.services_count} {category.services_count === 1 ? "service" : "services"}</span>
+                            <span className="flex size-8 items-center justify-center rounded-full bg-white/80 text-slate-700 shadow-sm transition-all group-hover:translate-x-1 group-hover:bg-white"><ArrowRight className="size-4" /></span>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </section>
+      ) : (
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Button variant="outline" size="icon" onClick={() => { setSelectedCategory(null); setSearch(""); }} aria-label="Back to categories">
+                <ArrowLeft className="size-4" />
+              </Button>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Marketplace category</p>
+                <h2 className="text-xl font-bold tracking-tight">{selectedCategory.name}</h2>
+                <p className="text-sm text-muted-foreground">{selectedCategory.services_count} available {selectedCategory.services_count === 1 ? "service" : "services"}</p>
+              </div>
+            </div>
+            <Button variant="ghost" onClick={() => setSelectedCategory(null)}>All categories</Button>
+          </div>
+
+          {selectedCategory.description ? <p className="max-w-3xl text-sm text-muted-foreground">{selectedCategory.description}</p> : null}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search in ${selectedCategory.name}…`} className="h-12 pl-9" />
+          </div>
+          {catalogue.error ? <ErrorBanner message={catalogue.error} onRetry={() => void catalogue.reload()} /> : null}
+          {catalogue.loading && !cards.length ? <LoadingBlock label="Loading category services…" /> : null}
+          {!catalogue.loading && !catalogue.error && !cards.length ? (
+            <EmptyState title="No services in this category yet" description="Please check another category or come back later." action={<Button variant="outline" onClick={() => setSelectedCategory(null)}>Browse categories</Button>} />
+          ) : null}
+          {cards.length ? <ServiceCardGrid cards={cards} /> : null}
+        </section>
+      )}
     </div>
   );
-}
-
-function CategoryTile({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cn(
-      "group flex min-h-[94px] items-center gap-3 rounded-xl border p-3 text-left transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-sm sm:min-h-[104px] sm:p-4",
-      active ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "border-border/70 bg-card hover:bg-muted/40",
-    )}>
-      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", active ? "bg-primary text-primary-foreground" : "bg-muted text-primary group-hover:bg-primary/10")}>
-        <Layers3 className="size-5" aria-hidden />
-      </span>
-      <span className="min-w-0">
-        <span className="block line-clamp-2 text-sm font-semibold leading-snug">{label}</span>
-        <span className="mt-1 block text-xs text-muted-foreground">{count} {count === 1 ? "service" : "services"}</span>
-      </span>
-    </button>
-  );
-}
-
-function FilterSelect({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: React.ReactNode }) {
-  const id = React.useId();
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">{label}</label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="h-11 w-full bg-background"><SelectValue /></SelectTrigger>
-        <SelectContent>{children}</SelectContent>
-      </Select>
-    </div>
-  );
-}
-
-function ActiveChip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <button type="button" onClick={onRemove} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-3 text-xs font-medium text-foreground hover:bg-primary/10">
-      {label}<X className="size-3.5" aria-hidden />
-    </button>
-  );
-}
-
-function MarketplaceBannerCard({ banner }: { banner: MarketplaceBanner }) {
-  const inner = (
-    <div className="flex h-full flex-col justify-center rounded-lg p-4" style={{ backgroundColor: banner.background_colour ?? undefined, color: banner.text_colour ?? undefined }}>
-      <p className="flex items-center gap-1.5 text-sm font-semibold"><Megaphone className="size-4" aria-hidden />{banner.title}</p>
-      {banner.subtitle ? <p className="mt-1 text-xs opacity-90">{banner.subtitle}</p> : null}
-    </div>
-  );
-  if (banner.link_url && banner.link_type === "internal") return <Link href={banner.link_url} className="block rounded-lg border">{inner}</Link>;
-  if (banner.link_url && banner.link_type === "external") return <a href={banner.link_url} target="_blank" rel="noopener noreferrer" className="block rounded-lg border">{inner}</a>;
-  return <div className="rounded-lg border">{inner}</div>;
 }
