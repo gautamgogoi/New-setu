@@ -139,7 +139,7 @@ export default function AdminPartnersPage() {
   })}`;
 
   const partners = useResource<Paginated<Partner>>(path);
-  const masterDistributors = useResource<Paginated<{ id: number; name: string; status?: string }>>("/master-distributors");
+  const masterDistributors = useResource<Paginated<{ id: number; name: string; status?: string }>>("/network/master-distributors");
 
   const detail = useResource<PartnerDetailsResponse>(detailId ? `/partners/${detailId}` : null);
   const detailPartner = detail.data?.partner;
@@ -161,7 +161,7 @@ export default function AdminPartnersPage() {
         const { partner_type, master_distributor_id, ...partnerPayload } = form;
         await api<Partner>("/partners", { method: "POST", body: partnerPayload });
       } else if (form.partner_type === "distributor") {
-        await api("/distributors", {
+        await api("/network/distributors", {
           method: "POST",
           body: {
             name: form.business_name,
@@ -173,7 +173,7 @@ export default function AdminPartnersPage() {
           },
         });
       } else {
-        await api("/master-distributors", {
+        await api("/network/master-distributors", {
           method: "POST",
           body: {
             name: form.business_name,
