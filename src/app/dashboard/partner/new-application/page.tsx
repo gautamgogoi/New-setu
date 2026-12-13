@@ -142,14 +142,12 @@ export default function NewApplicationPage() {
     if (prefilledRef.current === key) return;
     const requestedId = Number(serviceParam);
     if (!Number.isInteger(requestedId) || requestedId <= 0) return;
-    const exists = catalogueRows.some((row) => row.service_id === requestedId);
-    if (!exists) return;
     prefilledRef.current = key;
     setServiceId(String(requestedId));
     setProductId(productParam ?? "");
     setStep(1);
     setErrors({});
-  }, [serviceParam, productParam, catalogue.loading, catalogueRows, resuming]);
+  }, [serviceParam, productParam, catalogue.loading, resuming]);
   const products = serviceDetail.data?.data.products ?? [];
 
   // Resume a draft when the page is opened with ?draft={id}. The draft is
