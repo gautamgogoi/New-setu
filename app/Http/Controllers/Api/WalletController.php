@@ -425,30 +425,44 @@ class WalletController
     {
         $user = $request->user();
 
-        $partner = Partner::where('user_id', $user->id)->first();
-
-        if ($partner) {
-            return ['type' => 'partner', 'id' => $partner->id];
+        if (! $user) {
+            return null;
         }
 
-        $agent = \App\Models\FieldAgent::where('user_id', $user->id)->first();
+        // Resolve by the authenticated relationship first. Older back-office
+        // records may have been created without user_id; in that case only
+        // link an unclaimed record with the same verified login email and
+        // matching role. This avoids assigning one user's wallet to another.
+        $role = $user->role?->slug;
+        $ownerTypes = [
+            'retail_partner' => ['type' => 'partner', 'model' => Partner::class],
+            'field_agent' => ['type' => 'field_agent', 'model' => \App\Models\FieldAgent::class],
+            'distributor' => ['type' => 'distributor', 'model' => \App\Models\Distributor::class],
+            'master_distributor' => ['type' => 'master_distributor', 'model' => \App\Models\MasterDistributor::class],
+        ];
 
-        if ($agent) {
-            return ['type' => 'field_agent', 'id' => $agent->id];
+        $mapping = $ownerTypes[$role] ?? null;
+
+        if (! $mapping) {
+            return null;
         }
 
-        $distributor = \App\Models\Distributor::where('user_id', $user->id)->first();
+        $model = $mapping['model'];
+        $record = $model::where('user_id', $user->id)->first();
 
-        if ($distributor) {
-            return ['type' => 'distributor', 'id' => $distributor->id];
+        if (! $record && $user->email) {
+            $record = $model::whereNull('user_id')
+                ->where('email', $user->email)
+                ->lockForUpdate()
+                ->first();
+
+            if ($record) {
+                $record->forceFill(['user_id' => $user->id])->save();
+            }
         }
 
-        $master = \App\Models\MasterDistributor::where('user_id', $user->id)->first();
-
-        if ($master) {
-            return ['type' => 'master_distributor', 'id' => $master->id];
-        }
-
-        return null;
+        return $record
+            ? ['type' => $mapping['type'], 'id' => (int) $record->id]
+            : null;
     }
 }
