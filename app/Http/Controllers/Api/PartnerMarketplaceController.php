@@ -251,6 +251,15 @@ class PartnerMarketplaceController extends Controller
         return $this->ok([
             'service' => $this->card($service, null, $partner, true),
             'products' => $products->map(fn (Product $product) => $this->card($service, $product, $partner, true))->values(),
+            // Internal application metadata is returned separately from
+            // display flags so required form fields can be prefilled even
+            // when the service type is hidden on the public marketplace card.
+            'application_metadata' => [
+                'service_name' => $service->name,
+                'service_type' => $service->service_type,
+                'category_name' => $service->category?->name,
+                'provider_name' => $service->serviceProvider?->name,
+            ],
             'referral' => $referralPayload,
         ]);
     }

@@ -13,6 +13,7 @@ use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class NotificationController extends Controller
@@ -142,7 +143,7 @@ class NotificationController extends Controller
     }
 
     /**
-     * Record the (simulated) delivery attempt without sending anything.
+     * Deliver supported channels and record the real outcome.
      */
     private function recordDeliveryAttempt(Notification $notification, NotificationTemplate $template, User $recipient): void
     {
@@ -157,10 +158,31 @@ class NotificationController extends Controller
         $notification->attempts = 1;
         $notification->error = $error;
 
-        if ($error === null && $notification->channel === 'in_app') {
+        if ($error === null && $notification->channel === 'email') {
+            if (! filter_var($recipient->email, FILTER_VALIDATE_EMAIL)) {
+                $error = 'Recipient has no valid email address.';
+            } else {
+                try {
+                    Mail::raw($notification->body, function ($message) use ($recipient, $notification) {
+                        $message->to($recipient->email)->subject($notification->subject ?: 'SetuServe notification');
+                    });
+                    $notification->status = 'sent';
+                    $notification->sent_at = now();
+                } catch (\Throwable $exception) {
+                    report($exception);
+                    $error = 'Email delivery failed. Check the configured SMTP mailer.';
+                    $notification->status = 'failed';
+                }
+            }
+        } elseif ($error === null && $notification->channel === 'in_app') {
             $notification->status = 'queued';
+        } elseif ($error === null) {
+            $error = 'This channel has no delivery provider configured.';
+            $notification->status = 'failed';
         }
 
+        $notification->error = $error;
+        if ($error !== null) $notification->status = 'failed';
         $notification->save();
 
         if ($error) {

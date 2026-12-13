@@ -17,6 +17,11 @@ class DemoUserSeeder extends Seeder
 
     public function run(): void
     {
+        // Demo identities use published credentials and must never be seeded on a live server.
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
         $roles = Role::whereIn('slug', ['super_admin', 'admin_staff', 'finance_manager', 'relationship_manager', 'field_agent', 'retail_partner', 'master_distributor'])->pluck('id', 'slug');
 
         $users = [

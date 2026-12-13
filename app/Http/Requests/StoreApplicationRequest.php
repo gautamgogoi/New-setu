@@ -30,6 +30,7 @@ class StoreApplicationRequest extends FormRequest
             'customer.address' => ['nullable', 'string'],
             'service_id' => ['required', 'integer', 'exists:services,id'],
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'form_id' => ['nullable', 'integer', 'exists:application_forms,id'],
             'responses' => ['nullable', 'array'],
             'documents' => ['nullable', 'array'],
             'documents.*.doc_type' => ['required', 'string', 'max:80'],
