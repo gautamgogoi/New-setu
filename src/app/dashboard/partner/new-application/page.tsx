@@ -234,7 +234,13 @@ export default function NewApplicationPage() {
           identity.includes(name),
         );
       })
-      .map((field, index) => fieldKey(field, index));
+      .map((field) =>
+        [field.key, field.name, field.label]
+          .filter(Boolean)
+          .join("_")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_"),
+      );
   }, [formFields, service, selectedProduct, applicationMetadata]);
 
   React.useEffect(() => {
