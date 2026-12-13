@@ -517,7 +517,7 @@ export default function AdminPartnersPage() {
               <TableSkeleton rows={3} cols={2} />
             ) : detail.error ? (
               <ErrorBanner message={detail.error} onRetry={() => void detail.reload()} />
-            ) : detailPartner ? (
+            ) : detail.data && detailPartner ? (
               <>
                 <SectionCard title="Profile">
                   <dl className="grid grid-cols-2 gap-3 text-sm">
