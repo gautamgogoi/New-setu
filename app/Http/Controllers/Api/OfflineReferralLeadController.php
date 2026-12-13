@@ -1,17 +1,17 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api;
+namespace App\Http\Controllers\Api;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\Partner;
-use App\\Models\\ReferralConversion;
-use App\\Models\\ServiceReferralSetting;
-use App\\Services\\ReferralService;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Storage;
-use Illuminate\\Validation\\ValidationException;
+use App\Http\Controllers\Controller;
+use App\Models\Partner;
+use App\Models\ReferralConversion;
+use App\Models\ServiceReferralSetting;
+use App\Services\ReferralService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class OfflineReferralLeadController extends Controller
 {
@@ -48,7 +48,7 @@ class OfflineReferralLeadController extends Controller
         $setting = ServiceReferralSetting::whereKey($data['service_referral_setting_id'])
             ->where('is_active', true)->firstOrFail();
         $link = $partner->id
-            ? \\App\\Models\\PartnerReferralLink::where('partner_id', $partner->id)
+            ? \App\Models\PartnerReferralLink::where('partner_id', $partner->id)
                 ->where('service_referral_setting_id', $setting->id)->first()
             : null;
 
@@ -89,7 +89,7 @@ class OfflineReferralLeadController extends Controller
                 ]);
                 return $conversion;
             });
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             Storage::disk('local')->delete($path);
             throw $e;
         }
@@ -163,6 +163,14 @@ class OfflineReferralLeadController extends Controller
             ]);
         });
         return response()->json(['data' => $conversion->fresh()]);
+    }
+
+    public function events(Request $request, int $id): JsonResponse
+    {
+        $this->adminPermission($request, 'marketplace.referral.verify');
+        $conversion = ReferralConversion::where('source', 'offline')->findOrFail($id);
+        return response()->json(['data' => DB::table('referral_conversion_events')
+            ->where('referral_conversion_id', $conversion->id)->orderBy('id')->get()]);
     }
 
     public function evidence(Request $request, int $id)

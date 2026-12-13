@@ -203,6 +203,8 @@ return function () {
             Route::post('/offline-leads/{id}/review', [OfflineReferralLeadController::class, 'review'])->where('id', '[0-9]+');
             Route::post('/offline-leads/{id}/verify', [OfflineReferralLeadController::class, 'verify'])->where('id', '[0-9]+');
             Route::post('/offline-leads/{id}/reject', [OfflineReferralLeadController::class, 'reject'])->where('id', '[0-9]+');
+            Route::get('/offline-leads/{id}/events', [OfflineReferralLeadController::class, 'events'])->where('id', '[0-9]+');
+            Route::get('/offline-leads/{id}/evidence', [OfflineReferralLeadController::class, 'evidence'])->where('id', '[0-9]+');
             Route::get('/conversions', [ReferralAdminController::class, 'conversions']);
             Route::post('/conversions', [ReferralAdminController::class, 'storeConversion']);
             Route::post('/conversions/{id}/verify', [ReferralAdminController::class, 'verifyConversion'])->where('id', '[0-9]+');
