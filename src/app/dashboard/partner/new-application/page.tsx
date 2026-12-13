@@ -264,10 +264,13 @@ export default function NewApplicationPage() {
   }, [service, formFields, metadataForField]);
 
   const stepValid = () => {
-    if (step === 0) return Boolean(serviceId);
+    if (step === 0) {
+      if (!serviceId || serviceDetail.loading) return false;
+      return products.length === 0 || Boolean(productId);
+    }
     if (step === 1) {
-      const required = formFields.filter((f, index) => f.required && metadataForField(f, index) === null);
-      return required.every((field, index) => {
+      return formFields.every((field, index) => {
+        if (!field.required || metadataForField(field, index) !== null) return true;
         const key = fieldKey(field, index);
         const value = values[key];
         if (field.type === "file_upload") return Boolean(files[key]);
