@@ -10,11 +10,14 @@ use App\Models\CommissionTransaction;
 use App\Models\Distributor;
 use App\Models\FieldAgent;
 use App\Models\MasterDistributor;
+use App\Models\Role;
+use App\Models\User;
 use App\Models\NetworkAssignment;
 use App\Models\Partner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class DistributorController extends Controller
 {
@@ -94,7 +97,7 @@ class DistributorController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'mobile' => ['nullable', 'string', 'max:20'],
-            'email' => ['nullable', 'email', 'max:180'],
+            'email' => ['required', 'email', 'max:180'],
             'state' => ['nullable', 'string', 'max:80'],
             'district' => ['nullable', 'string', 'max:80'],
             'master_distributor_id' => ['nullable', 'integer', 'exists:master_distributors,id'],
@@ -105,8 +108,37 @@ class DistributorController extends Controller
         ]);
 
         $distributor = DB::transaction(function () use ($data, $request) {
+            $user = User::where('email', $data['email'])->first();
+            $temporaryPassword = null;
+
+            if ($user && ! $user->hasRole('distributor')) {
+                abort(422, 'This email is already registered with a different account role.');
+            }
+
+            if (! $user) {
+                $temporaryPassword = Str::password(14);
+                $user = User::create([
+                    'uid' => 'SS-USR-'.Str::upper(Str::random(10)),
+                    'name' => $data['name'],
+                    'email' => $data['email'],
+                    'mobile' => $data['mobile'] ?? null,
+                    'password' => $temporaryPassword,
+                    'status' => 'pending',
+                    'role_id' => Role::where('slug', 'distributor')->value('id'),
+                ]);
+            }
+
+            if (! $user->role_id) {
+                abort(422, 'The distributor role is not configured.');
+            }
+
+            $existingOwner = Distributor::where('user_id', $user->id)->exists();
+            if ($existingOwner) {
+                abort(422, 'This account is already linked to a distributor record.');
+            }
+
             $distributor = Distributor::create([
-                'user_id' => $data['user_id'] ?? null,
+                'user_id' => $user->id,
                 'master_distributor_id' => $data['master_distributor_id'] ?? null,
                 'name' => $data['name'],
                 'mobile' => $data['mobile'] ?? null,
@@ -121,10 +153,13 @@ class DistributorController extends Controller
 
             $this->audit($request, 'distributor.create', Distributor::class, $distributor->id, 'Distributor created: '.$distributor->name, [], $distributor->toArray());
 
-            return $distributor;
+            return ['record' => $distributor, 'temporary_password' => $temporaryPassword];
         });
 
-        return $this->ok($distributor, 201);
+        return $this->ok([
+            'distributor' => $distributor['record'],
+            'temporary_password' => $distributor['temporary_password'],
+        ], 201);
     }
 
     public function update(Request $request, int $id): JsonResponse
