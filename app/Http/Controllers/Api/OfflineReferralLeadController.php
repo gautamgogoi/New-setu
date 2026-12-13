@@ -57,15 +57,21 @@ class OfflineReferralLeadController extends Controller
             $externalReference = 'OFF-'.strtoupper(bin2hex(random_bytes(8)));
         }
 
-        $duplicate = ReferralConversion::where('service_referral_setting_id', $setting->id)
-            ->where('external_reference', $externalReference)->exists();
-        if ($duplicate) {
-            throw ValidationException::withMessages(['external_reference' => ['This provider reference has already been submitted.']]);
-        }
-
         $path = $request->file('evidence')->store('private/referral-evidence', 'local');
         try {
             $conversion = DB::transaction(function () use ($partner, $setting, $link, $data, $externalReference, $path, $request) {
+                // Serialize submissions for this referral setting so two
+                // simultaneous requests cannot both pass the duplicate check.
+                $lockedSetting = ServiceReferralSetting::whereKey($setting->id)
+                    ->lockForUpdate()->firstOrFail();
+                $duplicate = ReferralConversion::where('service_referral_setting_id', $lockedSetting->id)
+                    ->where('external_reference', $externalReference)->exists();
+                if ($duplicate) {
+                    throw ValidationException::withMessages([
+                        'external_reference' => ['This provider reference has already been submitted.'],
+                    ]);
+                }
+
                 $conversion = ReferralConversion::create([
                     'partner_referral_link_id' => $link?->id,
                     'partner_id' => $partner->id,
@@ -133,13 +139,15 @@ class OfflineReferralLeadController extends Controller
             'notes' => ['required', 'string', 'max:2000'],
         ]);
         $conversion = ReferralConversion::where('source', 'offline')->findOrFail($id);
-        abort_unless(in_array($conversion->status, ['PENDING', 'UNDER_REVIEW'], true), 422, 'Only pending or under-review leads can be verified.');
         DB::transaction(function () use ($conversion, $data, $request) {
-            $conversion->forceFill(['eligible_amount' => $data['eligible_amount'], 'reviewed_by' => $request->user()->id])->save();
-            $this->referrals->verifyConversion($conversion, $request->user()->id, $data['notes']);
+            $locked = ReferralConversion::whereKey($conversion->id)->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($locked->status, ['PENDING', 'UNDER_REVIEW'], true), 422, 'Only pending or under-review leads can be verified.');
+            $from = $locked->status;
+            $locked->forceFill(['eligible_amount' => $data['eligible_amount'], 'reviewed_by' => $request->user()->id])->save();
+            $this->referrals->verifyConversion($locked, $request->user()->id, $data['notes']);
             DB::table('referral_conversion_events')->insert([
-                'referral_conversion_id' => $conversion->id, 'actor_user_id' => $request->user()->id,
-                'event' => 'VERIFIED', 'from_status' => $from, 'to_status' => 'CONVERTED',
+                'referral_conversion_id' => $locked->id, 'actor_user_id' => $request->user()->id,
+                'event' => 'VERIFIED', 'from_status' => $from, 'to_status' => $locked->status,
                 'remarks' => $data['notes'], 'created_at' => now(),
             ]);
         });
