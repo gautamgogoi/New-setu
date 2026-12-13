@@ -211,66 +211,62 @@ export default function NewApplicationPage() {
     [serviceForm.data],
   );
 
-  // Service metadata fields are system values, not questions for the partner.
-  // Fill them from the selected catalogue item and render them read-only.
-  const systemFieldKeys = React.useMemo(() => {
-    const knownValues: Record<string, string> = {
-      service_name: applicationMetadata?.service_name ?? service?.name ?? "",
-      service_type: applicationMetadata?.service_type ?? service?.service_type_label ?? service?.service_type ?? "",
-      category_name: applicationMetadata?.category_name ?? service?.category?.name ?? "",
-      service_category: applicationMetadata?.category_name ?? service?.category?.name ?? "",
-      product_name: selectedProduct?.name ?? "",
-      provider_name: applicationMetadata?.provider_name ?? service?.provider?.name ?? "",
-    };
-    return formFields
-      .filter((field) => {
-        const identity = [field.key, field.name, field.label]
-          .filter(Boolean)
-          .join("_")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_");
-        return Object.keys(knownValues).some((name) =>
-          identity.split("_").some((part) => part === name) ||
-          identity.includes(name),
-        );
-      })
-      .map((field) =>
-        [field.key, field.name, field.label]
-          .filter(Boolean)
-          .join("_")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_"),
-      );
-  }, [formFields, service, selectedProduct, applicationMetadata]);
+  // Service metadata fields are supplied by the selected catalogue record.
+  // Match common admin-created field keys and labels, not just one exact spelling.
+  const metadataForField = React.useCallback((field: FormField, index: number) => {
+    const identity = [field.key, field.name, field.label]
+      .filter(Boolean)
+      .join("_")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    const compact = identity.replace(/_/g, "");
+    const matches = (...terms: string[]) => terms.some((term) => compact.includes(term));
+    if (matches("servicename", "nameofservice", "servicetitle")) {
+      return applicationMetadata?.service_name ?? service?.name ?? "";
+    }
+    if (matches("servicetype", "typeofservice")) {
+      return applicationMetadata?.service_type ?? service?.service_type_label ?? service?.service_type ?? "";
+    }
+    if (matches("categoryname", "servicecategory", "categoryofservice")) {
+      return applicationMetadata?.category_name ?? service?.category?.name ?? "";
+    }
+    if (matches("productname", "nameofproduct", "producttitle")) {
+      return selectedProduct?.name ?? "";
+    }
+    if (matches("providername", "serviceprovider", "nameofprovider")) {
+      return applicationMetadata?.provider_name ?? service?.provider?.name ?? "";
+    }
+    return null;
+  }, [applicationMetadata, service, selectedProduct]);
+
+  const systemFieldKeys = React.useMemo(() => formFields.flatMap((field, index) => {
+    const value = metadataForField(field, index);
+    if (value === null) return [];
+    const identity = [field.key, field.name, field.label]
+      .filter(Boolean)
+      .join("_")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_");
+    return [fieldKey(field, index), identity];
+  }), [formFields, metadataForField]);
 
   React.useEffect(() => {
     if (!service || !formFields.length) return;
     setValues((previous) => {
       const next = { ...previous };
       formFields.forEach((field, index) => {
-        const identity = [field.key, field.name, field.label]
-          .filter(Boolean)
-          .join("_")
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_");
-        const key = fieldKey(field, index);
-        const has = (name: string) => identity.includes(name);
-        let value = "";
-        if (has("service_name")) value = applicationMetadata?.service_name ?? service.name;
-        else if (has("service_type")) value = applicationMetadata?.service_type ?? service.service_type_label ?? service.service_type ?? "";
-        else if (has("category_name") || has("service_category")) value = applicationMetadata?.category_name ?? service.category?.name ?? "";
-        else if (has("product_name")) value = selectedProduct?.name ?? "";
-        else if (has("provider_name")) value = applicationMetadata?.provider_name ?? service.provider?.name ?? "";
-        if (value && (next[key] === undefined || next[key] === "")) next[key] = value;
+        const value = metadataForField(field, index);
+        if (value !== null) next[fieldKey(field, index)] = value;
       });
       return next;
     });
-  }, [service, selectedProduct, formFields, applicationMetadata]);
+  }, [service, formFields, metadataForField]);
 
   const stepValid = () => {
     if (step === 0) return Boolean(serviceId);
     if (step === 1) {
-      const required = formFields.filter((f) => f.required);
+      const required = formFields.filter((f, index) => f.required && metadataForField(f, index) === null);
       return required.every((field, index) => {
         const key = fieldKey(field, index);
         const value = values[key];
@@ -287,7 +283,7 @@ export default function NewApplicationPage() {
     const next: Record<string, string> = {};
     if (step === 1) {
       formFields.forEach((field, index) => {
-        if (!field.required) return;
+        if (!field.required || metadataForField(field, index) !== null) return;
         const key = fieldKey(field, index);
         const value = values[key];
         const missing =
