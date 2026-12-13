@@ -66,12 +66,28 @@ import {
   TableWrap,
   useResource,
 } from "@/components/dashboard/shared";
-import type { Application, Partner, WalletSummary } from "@/components/dashboard/types";
+import type { Application, Partner } from "@/components/dashboard/types";
+
+type PartnerDetailsResponse = {
+  partner: Partner;
+  documents?: Array<{
+    id?: number | string;
+    doc_type?: string | null;
+    original_name?: string | null;
+    status?: string | null;
+  }>;
+  wallet?: { main_balance?: number; commission_balance?: number };
+  applications?: Application[];
+  application_count?: number;
+  commission?: { total?: number; credited?: number; eligible?: number; transactions_count?: number; wallet_balance?: number };
+};
 
 const STATUS_OPTIONS = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED", "INACTIVE"];
 const CENTRE_TYPES = ["RETAIL_CENTRE", "KIOSK", "BRANCH", "AUTHORISED_CENTRE"];
 
 type RegisterPayload = {
+  partner_type: "retail_partner" | "distributor" | "master_distributor";
+  master_distributor_id: string;
   business_name: string;
   owner_name: string;
   email: string;
@@ -85,6 +101,8 @@ type RegisterPayload = {
 };
 
 const EMPTY_FORM: RegisterPayload = {
+  partner_type: "retail_partner",
+  master_distributor_id: "",
   business_name: "",
   owner_name: "",
   email: "",
@@ -121,12 +139,10 @@ export default function AdminPartnersPage() {
   })}`;
 
   const partners = useResource<Paginated<Partner>>(path);
+  const masterDistributors = useResource<Paginated<{ id: number; name: string; status?: string }>>("/network/master-distributors");
 
-  const detail = useResource<Partner>(detailId ? `/partners/${detailId}` : null);
-  const wallet = useResource<WalletSummary>(detailId ? `/partners/${detailId}/wallet` : null);
-  const apps = useResource<Paginated<Application>>(
-    detailId ? `/partners/${detailId}/applications` : null,
-  );
+  const detail = useResource<PartnerDetailsResponse>(detailId ? `/partners/${detailId}` : null);
+  const detailPartner = detail.data?.partner;
 
   React.useEffect(() => {
     void Promise.resolve().then(() => {
@@ -138,11 +154,38 @@ export default function AdminPartnersPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const submitRegister = async () => {
+    setSubmitting(true);
     setFormError(null);
     setFieldErrors({});
     try {
-      await api<Partner>("/partners", { method: "POST", body: form });
-      toast.success("Partner registered successfully");
+      if (form.partner_type === "retail_partner") {
+        const { partner_type, master_distributor_id, ...partnerPayload } = form;
+        await api<Partner>("/partners", { method: "POST", body: partnerPayload });
+      } else if (form.partner_type === "distributor") {
+        await api("/network/distributors", {
+          method: "POST",
+          body: {
+            name: form.business_name,
+            mobile: form.mobile,
+            email: form.email || undefined,
+            state: form.state,
+            district: form.district,
+            master_distributor_id: form.master_distributor_id ? Number(form.master_distributor_id) : undefined,
+          },
+        });
+      } else {
+        await api("/network/master-distributors", {
+          method: "POST",
+          body: {
+            name: form.business_name,
+            mobile: form.mobile,
+            email: form.email || undefined,
+            state: form.state,
+            district: form.district,
+          },
+        });
+      }
+      toast.success("Network partner registered successfully");
       setRegisterOpen(false);
       setForm(EMPTY_FORM);
       await partners.reload();
@@ -197,8 +240,8 @@ export default function AdminPartnersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Partners"
-        description="Register, verify and manage service centres across the network."
+        title="Partner Network"
+        description="Register and manage Retail Partners, Distributors and Master Distributors."
         actions={
           <>
             <RefreshButton onClick={() => void partners.reload()} pending={partners.loading} />
@@ -206,7 +249,7 @@ export default function AdminPartnersPage() {
               <DialogTrigger asChild>
                 <Button>
                   <Plus className="size-4" aria-hidden />
-                  Register partner
+                  Add partner
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -228,7 +271,22 @@ export default function AdminPartnersPage() {
                       <InlineError message={formError} />
                     </div>
                   ) : null}
-                  <Field label="Business name" htmlFor="p-business" required error={fieldErrors.business_name}>
+                  <Field label="Partner type" htmlFor="p-role" required>
+                    <Select
+                      value={form.partner_type}
+                      onValueChange={(v) => update("partner_type", v as RegisterPayload["partner_type"])}
+                    >
+                      <SelectTrigger id="p-role" className="h-11 w-full">
+                        <SelectValue placeholder="Select partner type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="retail_partner">Retail Partner</SelectItem>
+                        <SelectItem value="distributor">Distributor</SelectItem>
+                        <SelectItem value="master_distributor">Master Distributor</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label={form.partner_type === "retail_partner" ? "Business name" : "Name"} htmlFor="p-business" required error={fieldErrors.business_name}>
                     <Input
                       id="p-business"
                       value={form.business_name}
@@ -237,7 +295,7 @@ export default function AdminPartnersPage() {
                       required
                     />
                   </Field>
-                  <Field label="Owner name" htmlFor="p-owner" required error={fieldErrors.owner_name}>
+                  {form.partner_type === "retail_partner" ? <Field label="Owner name" htmlFor="p-owner" required error={fieldErrors.owner_name}>
                     <Input
                       id="p-owner"
                       value={form.owner_name}
@@ -245,14 +303,15 @@ export default function AdminPartnersPage() {
                       className="h-11 text-base"
                       required
                     />
-                  </Field>
-                  <Field label="Email" htmlFor="p-email" error={fieldErrors.email}>
+                  </Field> : null}
+                  <Field label="Email" htmlFor="p-email" required={form.partner_type !== "retail_partner"} error={fieldErrors.email}>
                     <Input
                       id="p-email"
                       type="email"
                       value={form.email}
                       onChange={(e) => update("email", e.target.value)}
                       className="h-11 text-base"
+                      required={form.partner_type !== "retail_partner"}
                     />
                   </Field>
                   <Field label="Mobile" htmlFor="p-mobile" required error={fieldErrors.mobile}>
@@ -265,7 +324,7 @@ export default function AdminPartnersPage() {
                       required
                     />
                   </Field>
-                  <Field label="Centre type" htmlFor="p-type">
+                  {form.partner_type === "retail_partner" ? <Field label="Centre type" htmlFor="p-type">
                     <Select
                       value={form.centre_type}
                       onValueChange={(v) => update("centre_type", v)}
@@ -281,7 +340,21 @@ export default function AdminPartnersPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                  </Field>
+                  </Field> : null}
+                  {form.partner_type === "distributor" ? (
+                    <Field label="Parent Master Distributor" htmlFor="p-master" required>
+                      <Select value={form.master_distributor_id} onValueChange={(v) => update("master_distributor_id", v)}>
+                        <SelectTrigger id="p-master" className="h-11 w-full">
+                          <SelectValue placeholder="Select Master Distributor" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(masterDistributors.data?.data ?? []).map((item) => (
+                            <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  ) : null}
                   <Field label="State" htmlFor="p-state" error={fieldErrors.state}>
                     <Input
                       id="p-state"
@@ -298,7 +371,7 @@ export default function AdminPartnersPage() {
                       className="h-11 text-base"
                     />
                   </Field>
-                  <Field label="PIN code" htmlFor="p-pincode" error={fieldErrors.pincode}>
+                  {form.partner_type === "retail_partner" ? <Field label="PIN code" htmlFor="p-pincode" error={fieldErrors.pincode}>
                     <Input
                       id="p-pincode"
                       inputMode="numeric"
@@ -307,23 +380,23 @@ export default function AdminPartnersPage() {
                       onChange={(e) => update("pincode", e.target.value)}
                       className="h-11 text-base"
                     />
-                  </Field>
-                  <Field label="PAN" htmlFor="p-pan" error={fieldErrors.pan_number}>
+                  </Field> : null}
+                  {form.partner_type === "retail_partner" ? <Field label="PAN" htmlFor="p-pan" error={fieldErrors.pan_number}>
                     <Input
                       id="p-pan"
                       value={form.pan_number}
                       onChange={(e) => update("pan_number", e.target.value.toUpperCase())}
                       className="h-11 text-base"
                     />
-                  </Field>
-                  <Field label="Address" htmlFor="p-address" className="sm:col-span-2">
+                  </Field> : null}
+                  {form.partner_type === "retail_partner" ? <Field label="Address" htmlFor="p-address" className="sm:col-span-2">
                     <Textarea
                       id="p-address"
                       value={form.address}
                       onChange={(e) => update("address", e.target.value)}
                       className="min-h-20 text-base"
                     />
-                  </Field>
+                  </Field> : null}
                   <DialogFooter className="sm:col-span-2">
                     <Button
                       type="button"
@@ -334,7 +407,7 @@ export default function AdminPartnersPage() {
                       Cancel
                     </Button>
                     <Button type="submit" disabled={submitting}>
-                      {submitting ? "Registering…" : "Register partner"}
+                      {submitting ? "Registering…" : form.partner_type === "retail_partner" ? "Register Retail Partner" : form.partner_type === "distributor" ? "Register Distributor" : "Register Master Distributor"}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -497,7 +570,7 @@ export default function AdminPartnersPage() {
           <SheetHeader>
             <SheetTitle>Partner details</SheetTitle>
             <SheetDescription>
-              {detail.data?.business_name ?? "Loading partner…"}
+              {detailPartner?.business_name ?? "Loading partner…"}
             </SheetDescription>
           </SheetHeader>
 
@@ -506,57 +579,57 @@ export default function AdminPartnersPage() {
               <TableSkeleton rows={3} cols={2} />
             ) : detail.error ? (
               <ErrorBanner message={detail.error} onRetry={() => void detail.reload()} />
-            ) : detail.data ? (
+            ) : detail.data && detailPartner ? (
               <>
                 <SectionCard title="Profile">
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <dt className="text-muted-foreground">Partner code</dt>
-                      <dd className="font-mono">{detail.data.partner_code ?? "—"}</dd>
+                      <dd className="font-mono">{detailPartner.partner_code ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Status</dt>
                       <dd>
-                        <StatusBadge status={detail.data.status} />
+                        <StatusBadge status={detailPartner.status} />
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Owner</dt>
-                      <dd>{detail.data.owner_name ?? "—"}</dd>
+                      <dd>{detailPartner.owner_name ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Contact</dt>
-                      <dd>{detail.data.mobile ?? detail.data.email ?? "—"}</dd>
+                      <dd>{detailPartner.mobile ?? detailPartner.email ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Location</dt>
                       <dd>
-                        {[detail.data.state, detail.data.district].filter(Boolean).join(", ") || "—"}
+                        {[detailPartner.state, detailPartner.district].filter(Boolean).join(", ") || "—"}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Registered</dt>
-                      <dd>{formatDate(detail.data.created_at)}</dd>
+                      <dd>{formatDate(detailPartner.created_at)}</dd>
                     </div>
                   </dl>
                 </SectionCard>
 
                 <SectionCard title="KYC documents">
-                  {(detail.data.kyc_documents?.length ?? 0) === 0 ? (
+                  {(detail.data.documents?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">No KYC documents uploaded.</p>
                   ) : (
                     <ul className="space-y-2">
-                      {detail.data.kyc_documents?.map((doc, index) => (
+                      {detail.data.documents?.map((doc, index) => (
                         <li
                           key={String(doc.id ?? index)}
                           className="flex items-center justify-between gap-3 rounded-lg border p-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">
-                              {doc.document_type ?? "Document"}
+                              {doc.doc_type ?? "Document"}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
-                              {doc.file_name ?? "—"}
+                              {doc.original_name ?? "—"}
                             </p>
                           </div>
                           <StatusBadge status={doc.status} />
@@ -567,40 +640,32 @@ export default function AdminPartnersPage() {
                 </SectionCard>
 
                 <SectionCard title="Wallet">
-                  {wallet.loading ? (
-                    <TableSkeleton rows={2} cols={2} />
-                  ) : wallet.error ? (
-                    <InlineError message={wallet.error} />
-                  ) : (
-                    <dl className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <dt className="text-muted-foreground">Balance</dt>
-                        <dd className="font-semibold">{formatINR(wallet.data?.balance ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Available</dt>
-                        <dd>{formatINR(wallet.data?.available ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Pending</dt>
-                        <dd>{formatINR(wallet.data?.pending ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Commission credited</dt>
-                        <dd>{formatINR(wallet.data?.total_credited_commission ?? 0)}</dd>
-                      </div>
-                    </dl>
-                  )}
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Main wallet balance</dt>
+                      <dd className="font-semibold">{formatINR(detail.data.wallet?.main_balance ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission wallet balance</dt>
+                      <dd>{formatINR(detail.data.wallet?.commission_balance ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission credited</dt>
+                      <dd>{formatINR(detail.data.commission?.credited ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission eligible</dt>
+                      <dd>{formatINR(detail.data.commission?.eligible ?? 0)}</dd>
+                    </div>
+                  </dl>
                 </SectionCard>
 
                 <SectionCard title="Applications">
-                  {apps.loading ? (
-                    <TableSkeleton rows={3} cols={2} />
-                  ) : (apps.data?.data?.length ?? 0) === 0 ? (
+                  {(detail.data.applications?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">No applications yet.</p>
                   ) : (
                     <ul className="space-y-2">
-                      {apps.data?.data.map((app) => (
+                      {detail.data.applications?.map((app) => (
                         <li
                           key={app.id}
                           className="flex items-center justify-between gap-3 rounded-lg border p-3"
@@ -622,7 +687,7 @@ export default function AdminPartnersPage() {
                 </SectionCard>
 
                 <SectionCard title="Assign relationship manager">
-                  <AssignRmForm partner={detail.data} onAssign={assignRm} />
+                  <AssignRmForm partner={detailPartner} onAssign={assignRm} />
                 </SectionCard>
               </>
             ) : null}
