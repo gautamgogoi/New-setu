@@ -110,7 +110,10 @@ export default function NewApplicationPage() {
 
   // A draft can be resumed from the Draft Applications list.
   const draftParam = useQueryParam("draft");
+  const serviceParam = useQueryParam("service_id");
+  const productParam = useQueryParam("product_id");
   const resumedRef = React.useRef<string | null>(null);
+  const prefilledRef = React.useRef<string | null>(null);
 
   // The catalogue is the only source of selectable services: only admin
   // published services appear here.
@@ -130,6 +133,23 @@ export default function NewApplicationPage() {
 
   const catalogueRows = catalogue.data?.data ?? [];
   const service = serviceDetail.data?.data.service ?? null;
+
+  // When the partner clicks Apply from a marketplace service/product, restore
+  // that selection directly instead of asking them to select it a second time.
+  React.useEffect(() => {
+    if (!serviceParam || catalogue.loading || resuming) return;
+    const key = `${serviceParam}:${productParam ?? ""}`;
+    if (prefilledRef.current === key) return;
+    const requestedId = Number(serviceParam);
+    if (!Number.isInteger(requestedId) || requestedId <= 0) return;
+    const exists = catalogueRows.some((row) => row.service_id === requestedId);
+    if (!exists) return;
+    prefilledRef.current = key;
+    setServiceId(String(requestedId));
+    setProductId(productParam ?? "");
+    setStep(1);
+    setErrors({});
+  }, [serviceParam, productParam, catalogue.loading, catalogueRows, resuming]);
   const products = serviceDetail.data?.data.products ?? [];
 
   // Resume a draft when the page is opened with ?draft={id}. The draft is
