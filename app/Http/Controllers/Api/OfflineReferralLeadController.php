@@ -139,7 +139,7 @@ class OfflineReferralLeadController extends Controller
             $this->referrals->verifyConversion($conversion, $request->user()->id, $data['notes']);
             DB::table('referral_conversion_events')->insert([
                 'referral_conversion_id' => $conversion->id, 'actor_user_id' => $request->user()->id,
-                'event' => 'VERIFIED', 'from_status' => $conversion->getOriginal('status'), 'to_status' => 'CONVERTED',
+                'event' => 'VERIFIED', 'from_status' => $from, 'to_status' => 'CONVERTED',
                 'remarks' => $data['notes'], 'created_at' => now(),
             ]);
         });
