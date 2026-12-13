@@ -272,7 +272,7 @@ export default function PartnerServiceDetailPage() {
               </Button>
             ) : (
               <Button asChild className="min-h-11">
-                <Link href={`/dashboard/partner/new-application?service_id=${service.id}${productParam ? `&product_id=${productParam}` : ""}`}>
+                <Link href={`/dashboard/partner/new-application?service_id=${service.service_id}${productParam ? `&product_id=${productParam}` : ""}`}>
                   {service.cta.label}
                 </Link>
               </Button>
