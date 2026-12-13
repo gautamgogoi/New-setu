@@ -137,7 +137,7 @@ export default function NewApplicationPage() {
   // When the partner clicks Apply from a marketplace service/product, restore
   // that selection directly instead of asking them to select it a second time.
   React.useEffect(() => {
-    if (!serviceParam || catalogue.loading || resuming) return;
+    if (!serviceParam || resuming) return;
     const key = `${serviceParam}:${productParam ?? ""}`;
     if (prefilledRef.current === key) return;
     const requestedId = Number(serviceParam);
@@ -147,7 +147,7 @@ export default function NewApplicationPage() {
     setProductId(productParam ?? "");
     setStep(1);
     setErrors({});
-  }, [serviceParam, productParam, catalogue.loading, resuming]);
+  }, [serviceParam, productParam, resuming]);
   const products = serviceDetail.data?.data.products ?? [];
 
   // Resume a draft when the page is opened with ?draft={id}. The draft is
@@ -209,6 +209,56 @@ export default function NewApplicationPage() {
     () => serviceForm.data?.data.fields ?? [],
     [serviceForm.data],
   );
+
+  // Service metadata fields are system values, not questions for the partner.
+  // Fill them from the selected catalogue item and render them read-only.
+  const systemFieldKeys = React.useMemo(() => {
+    const knownValues: Record<string, string> = {
+      service_name: service?.name ?? "",
+      service_type: service?.service_type_label ?? service?.service_type ?? "",
+      category_name: service?.category?.name ?? "",
+      service_category: service?.category?.name ?? "",
+      product_name: selectedProduct?.name ?? "",
+      provider_name: service?.provider?.name ?? "",
+    };
+    return formFields
+      .filter((field) => {
+        const identity = [field.key, field.name, field.label]
+          .filter(Boolean)
+          .join("_")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_");
+        return Object.keys(knownValues).some((name) =>
+          identity.split("_").some((part) => part === name) ||
+          identity.includes(name),
+        );
+      })
+      .map((field, index) => fieldKey(field, index));
+  }, [formFields, service, selectedProduct]);
+
+  React.useEffect(() => {
+    if (!service || !formFields.length) return;
+    setValues((previous) => {
+      const next = { ...previous };
+      formFields.forEach((field, index) => {
+        const identity = [field.key, field.name, field.label]
+          .filter(Boolean)
+          .join("_")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_");
+        const key = fieldKey(field, index);
+        const has = (name: string) => identity.includes(name);
+        let value = "";
+        if (has("service_name")) value = service.name;
+        else if (has("service_type")) value = service.service_type_label ?? service.service_type ?? "";
+        else if (has("category_name") || has("service_category")) value = service.category?.name ?? "";
+        else if (has("product_name")) value = selectedProduct?.name ?? "";
+        else if (has("provider_name")) value = service.provider?.name ?? "";
+        if (value && (next[key] === undefined || next[key] === "")) next[key] = value;
+      });
+      return next;
+    });
+  }, [service, selectedProduct, formFields]);
 
   const stepValid = () => {
     if (step === 0) return Boolean(serviceId);
