@@ -214,12 +214,12 @@ export default function NewApplicationPage() {
   // Fill them from the selected catalogue item and render them read-only.
   const systemFieldKeys = React.useMemo(() => {
     const knownValues: Record<string, string> = {
-      service_name: service?.name ?? "",
-      service_type: service?.service_type_label ?? service?.service_type ?? "",
-      category_name: service?.category?.name ?? "",
-      service_category: service?.category?.name ?? "",
+      service_name: applicationMetadata?.service_name ?? service?.name ?? "",
+      service_type: applicationMetadata?.service_type ?? service?.service_type_label ?? service?.service_type ?? "",
+      category_name: applicationMetadata?.category_name ?? service?.category?.name ?? "",
+      service_category: applicationMetadata?.category_name ?? service?.category?.name ?? "",
       product_name: selectedProduct?.name ?? "",
-      provider_name: service?.provider?.name ?? "",
+      provider_name: applicationMetadata?.provider_name ?? service?.provider?.name ?? "",
     };
     return formFields
       .filter((field) => {
@@ -234,7 +234,7 @@ export default function NewApplicationPage() {
         );
       })
       .map((field, index) => fieldKey(field, index));
-  }, [formFields, service, selectedProduct]);
+  }, [formFields, service, selectedProduct, applicationMetadata]);
 
   React.useEffect(() => {
     if (!service || !formFields.length) return;
@@ -249,16 +249,16 @@ export default function NewApplicationPage() {
         const key = fieldKey(field, index);
         const has = (name: string) => identity.includes(name);
         let value = "";
-        if (has("service_name")) value = service.name;
-        else if (has("service_type")) value = service.service_type_label ?? service.service_type ?? "";
-        else if (has("category_name") || has("service_category")) value = service.category?.name ?? "";
+        if (has("service_name")) value = applicationMetadata?.service_name ?? service.name;
+        else if (has("service_type")) value = applicationMetadata?.service_type ?? service.service_type_label ?? service.service_type ?? "";
+        else if (has("category_name") || has("service_category")) value = applicationMetadata?.category_name ?? service.category?.name ?? "";
         else if (has("product_name")) value = selectedProduct?.name ?? "";
-        else if (has("provider_name")) value = service.provider?.name ?? "";
+        else if (has("provider_name")) value = applicationMetadata?.provider_name ?? service.provider?.name ?? "";
         if (value && (next[key] === undefined || next[key] === "")) next[key] = value;
       });
       return next;
     });
-  }, [service, selectedProduct, formFields]);
+  }, [service, selectedProduct, formFields, applicationMetadata]);
 
   const stepValid = () => {
     if (step === 0) return Boolean(serviceId);
