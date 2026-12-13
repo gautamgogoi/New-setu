@@ -728,6 +728,7 @@ export default function NewApplicationPage() {
                     files={files}
                     setFiles={setFiles}
                     errors={errors}
+                    readOnlyKeys={systemFieldKeys}
                   />
                 </div>
               ))}
