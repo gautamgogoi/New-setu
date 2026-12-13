@@ -120,6 +120,8 @@ class ServiceTypeService
      */
     public function activeTypes()
     {
+        $this->ensureBuiltIn();
+
         return ServiceType::where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -177,6 +179,40 @@ class ServiceTypeService
             'supports_pricing' => (bool) ($builtIn['supports_pricing'] ?? true),
             'supports_commission' => (bool) ($builtIn['supports_commission'] ?? true),
         ];
+    }
+
+    /**
+     * Ensure the built-in service types exist without overwriting any
+     * administrator-edited labels, capabilities or active flags.
+     *
+     * This is also called by the composer options endpoint so existing
+     * installations receive the required vocabulary without a manual seeder.
+     */
+    public function ensureBuiltIn(): void
+    {
+        $sort = 0;
+
+        foreach (self::BUILT_IN as $code => $definition) {
+            $sort += 10;
+
+            ServiceType::firstOrCreate(
+                ['code' => $code],
+                [
+                    'label' => $definition['label'],
+                    'description' => null,
+                    'icon' => $definition['icon'],
+                    'supports_application_form' => $definition['supports_application_form'],
+                    'supports_document_requirements' => $definition['supports_document_requirements'],
+                    'supports_referral' => $definition['supports_referral'],
+                    'supports_lead_form' => $definition['supports_lead_form'],
+                    'supports_pricing' => $definition['supports_pricing'],
+                    'supports_commission' => $definition['supports_commission'],
+                    'is_active' => true,
+                    'is_system' => true,
+                    'sort_order' => $sort,
+                ],
+            );
+        }
     }
 
     /**
