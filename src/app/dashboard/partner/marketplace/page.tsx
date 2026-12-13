@@ -166,7 +166,7 @@ export default function PartnerMarketplacePage() {
           </div>
           <span className="shrink-0 text-xs text-muted-foreground">{categoryList.length} categories</span>
         </div>
-        {categories.loading && !categoryList.length ? <LoadingBlock rows={2} label="Loading categories" /> : null}
+        {categories.loading && !categoryList.length ? <LoadingBlock label="Loading categories" /> : null}
         {categories.error ? <ErrorBanner message={categories.error} onRetry={() => void categories.reload()} /> : null}
         {categoryList.length ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
