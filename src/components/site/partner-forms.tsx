@@ -53,6 +53,14 @@ export function PartnerRegistrationForm({
           autoComplete: "new-password",
           hint: "At least 8 characters.",
         },
+        {
+          name: "password_confirmation",
+          label: "Confirm password",
+          type: "password",
+          required: true,
+          minLength: 8,
+          autoComplete: "new-password",
+        },
       ]
     : [];
 
@@ -131,7 +139,7 @@ export function PartnerRegistrationForm({
     },
     {
       name: "privacy_consent",
-      label: "I have read and agree to the Privacy Policy and Terms of Service.",
+      label: "I have read and agree to the Privacy Policy.",
       type: "checkbox",
       required: true,
       colSpan: 2,
@@ -152,6 +160,7 @@ export function PartnerRegistrationForm({
             email: values.email,
             mobile: values.mobile,
             password: values.password,
+            password_confirmation: values.password_confirmation,
             privacy_consent: values.privacy_consent === "1",
             role: "retail_partner",
             business_name: values.business_name,
