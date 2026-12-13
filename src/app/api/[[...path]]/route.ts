@@ -19,8 +19,22 @@ const HOP_BY_HOP = new Set([
 ]);
 
 function targetBase(): string {
-  const configured = process.env.LARAVEL_API_URL?.replace(/\/$/, "");
-  if (configured) return configured;
+  const configured = process.env.LARAVEL_API_URL?.trim();
+  if (configured) {
+    // Accept either the Laravel origin or a versioned API base in hosting
+    // configuration. The incoming Next.js request already contains
+    // /api/v1, so retaining that suffix here would duplicate the path and
+    // make every proxied login/public-service request fail.
+    try {
+      const parsed = new URL(configured);
+      parsed.pathname = parsed.pathname.replace(/\/(?:api\/v1|api)\/?$/i, "");
+      parsed.search = "";
+      parsed.hash = "";
+      return parsed.toString().replace(/\/$/, "");
+    } catch {
+      return configured.replace(/\/(?:api\/v1|api)\/?$/i, "").replace(/\/$/, "");
+    }
+  }
   if (process.env.NODE_ENV === "production") return "https://api.setuserve.com";
   const port = process.env.LARAVEL_API_PORT ?? "8000";
   return `http://127.0.0.1:${port}`;

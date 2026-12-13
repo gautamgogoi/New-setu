@@ -649,24 +649,45 @@ export default function AdminNewServicePage() {
     setFieldErrors({});
 
     try {
-      const payload = buildPayload(published);
+      if (!form.name.trim()) {
+        setFieldErrors({ name: "Enter a service name." });
+        setError("A service name is required.");
+        return;
+      }
+
+      if (!form.service_category_id) {
+        setFieldErrors({ service_category_id: "Choose a service category." });
+        setError("Choose a service category before saving.");
+        return;
+      }
+
+      if (!form.service_type) {
+        setError("No service type is available. Refresh the catalogue and try again.");
+        return;
+      }
+
+      // Always persist first as a draft. Publishing is a separate server
+      // action, so a failed publish never loses the saved configuration.
+      const payload = buildPayload(false);
 
       const { data } = serviceId
         ? await updateComposerService(Number(serviceId), payload)
         : await createComposerService(payload);
 
+      if (published) {
+        await publishComposerService(data.id);
+      }
+
       toast.success(published ? "Service saved and published" : "Service saved as draft");
 
       if (!serviceId) {
         router.replace(`/dashboard/admin/services/new?id=${data.id}`);
+        router.refresh();
+      } else {
+        await existing.reload();
       }
 
-      await existing.reload();
       await options.reload();
-
-      if (published) {
-        await publishComposerService(data.id);
-      }
     } catch (err) {
       handleError(err);
     } finally {
@@ -791,12 +812,19 @@ export default function AdminNewServicePage() {
 
       {error ? <ErrorBanner message={error} /> : null}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <Tabs defaultValue="basics" className="min-w-0">
-          <div className="-mx-1 overflow-x-auto px-1 pb-1">
-            <TabsList variant="line" className="w-max min-w-full justify-start gap-1">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Tabs defaultValue="basics" className="min-w-0 w-full">
+          <div
+            className="-mx-1 w-full max-w-full touch-pan-x overflow-x-auto overscroll-x-contain px-1 pb-2"
+            aria-label="Service configuration sections"
+          >
+            <TabsList variant="line" className="inline-flex w-max min-w-max justify-start gap-1">
               {COMPOSER_TABS.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value} className="flex-none">
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="min-h-11 flex-none whitespace-nowrap px-3"
+                >
                   {tab.label}
                 </TabsTrigger>
               ))}
