@@ -72,8 +72,7 @@ type PartnerDetailsResponse = {
   partner: Partner;
   documents?: Array<{
     id?: number | string;
-    document_type?: string | null;
-    file_name?: string | null;
+    doc_type?: string | null;
     original_name?: string | null;
     status?: string | null;
   }>;
@@ -565,10 +564,10 @@ export default function AdminPartnersPage() {
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">
-                              {doc.document_type ?? "Document"}
+                              {doc.doc_type ?? "Document"}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
-                              {doc.file_name ?? "—"}
+                              {doc.original_name ?? "—"}
                             </p>
                           </div>
                           <StatusBadge status={doc.status} />
