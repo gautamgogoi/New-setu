@@ -46,6 +46,15 @@ export function RegisterForm() {
       autoComplete: "new-password",
       hint: "At least 8 characters.",
     },
+    {
+      name: "privacy_consent",
+      label: "I have read and agree to the Privacy Policy and Terms of Service.",
+      type: "checkbox",
+      required: true,
+      colSpan: 2,
+      linkHref: "/privacy-policy",
+      linkLabel: "Read Privacy Policy",
+    },
   ];
 
   const handleSubmit = async (values: FormValues) => {
@@ -57,6 +66,7 @@ export function RegisterForm() {
         email: values.email,
         mobile: values.mobile,
         password: values.password,
+        privacy_consent: values.privacy_consent === "1",
         role: "retail_partner",
       },
     });

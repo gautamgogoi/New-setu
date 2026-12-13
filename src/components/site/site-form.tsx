@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { cn } from "@/lib/utils";
 export type FormFieldDef = {
   name: string;
   label: string;
-  type: "text" | "email" | "tel" | "password" | "select" | "textarea" | "number";
+  type: "text" | "email" | "tel" | "password" | "select" | "textarea" | "number" | "checkbox";
   placeholder?: string;
   options?: { value: string; label: string }[];
   required?: boolean;
@@ -34,6 +35,8 @@ export type FormFieldDef = {
   min?: number;
   max?: number;
   colSpan?: 1 | 2;
+  linkHref?: string;
+  linkLabel?: string;
 };
 
 export type FormValues = Record<string, string>;
@@ -43,6 +46,9 @@ const MOBILE_RE = /^[6-9]\d{9}$/;
 
 export function validateField(field: FormFieldDef, rawValue: string): string | undefined {
   const value = (rawValue ?? "").trim();
+  if (field.type === "checkbox") {
+    return field.required && value !== "1" ? `${field.label} is required.` : undefined;
+  }
   if (!value) {
     return field.required ? `${field.label} is required.` : undefined;
   }
@@ -200,12 +206,32 @@ export function SiteForm({
 
           return (
             <div key={field.name} className={cn("space-y-2", wide && "sm:col-span-2")}>
-              <Label htmlFor={field.name}>
-                {field.label}
-                {field.required ? <span className="ml-0.5 text-destructive">*</span> : null}
-              </Label>
+              {field.type !== "checkbox" ? (
+                <Label htmlFor={field.name}>
+                  {field.label}
+                  {field.required ? <span className="ml-0.5 text-destructive">*</span> : null}
+                </Label>
+              ) : null}
 
-              {field.type === "select" ? (
+              {field.type === "checkbox" ? (
+                <div className="flex items-start gap-3 rounded-lg border border-border px-3 py-3">
+                  <input
+                    id={field.name}
+                    name={field.name}
+                    type="checkbox"
+                    checked={values[field.name] === "1"}
+                    onChange={(event) => setValue(field.name, event.target.checked ? "1" : "")}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={describedBy || undefined}
+                    className="mt-1 size-4 shrink-0 rounded border-border accent-brand-blue"
+                    ref={(node) => { fieldRefs.current[field.name] = node; }}
+                  />
+                  <Label htmlFor={field.name} className="cursor-pointer text-sm leading-6">
+                    {field.label}
+                    {field.required ? <span className="ml-0.5 text-destructive">*</span> : null}
+                  </Label>
+                </div>
+              ) : field.type === "select" ? (
                 <Select
                   value={values[field.name] ?? ""}
                   onValueChange={(value) => setValue(field.name, value)}
@@ -261,9 +287,14 @@ export function SiteForm({
                 />
               )}
 
-              {field.hint ? (
+              {field.hint || (field.linkHref && field.linkLabel) ? (
                 <p id={hintId(field.name)} className="text-xs text-muted-foreground">
-                  {field.hint}
+                  {field.hint ? <>{field.hint} </> : null}
+                  {field.linkHref && field.linkLabel ? (
+                    <Link href={field.linkHref} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-blue underline underline-offset-2">
+                      {field.linkLabel}
+                    </Link>
+                  ) : null}
                 </p>
               ) : null}
 

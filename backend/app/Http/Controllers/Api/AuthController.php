@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\AuditLog;
 use App\Models\LoginHistory;
 use App\Models\Role;
+use App\Models\PrivacyConsent;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +23,7 @@ class AuthController
             'email' => ['required', 'email', 'max:160', 'unique:users,email'],
             'mobile' => ['required', 'string', 'max:20'],
             'password' => ['required', 'confirmed', Password::min(8)],
+            'privacy_consent' => ['required', 'accepted'],
             'role' => ['nullable', 'in:customer,retail_partner'],
             'state' => ['nullable', 'string', 'max:80'],
             'district' => ['nullable', 'string', 'max:80'],
@@ -30,8 +32,8 @@ class AuthController
         $roleSlug = $data['role'] ?? 'customer';
         $role = Role::where('slug', $roleSlug)->first();
 
-        $user = DB::transaction(function () use ($data, $role) {
-            return User::create([
+        $user = DB::transaction(function () use ($data, $role, $request) {
+            $user = User::create([
                 'uid' => 'SS-USR-'.str_pad((string) (User::count() + 1), 6, '0', STR_PAD_LEFT),
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -42,6 +44,18 @@ class AuthController
                 'state' => $data['state'] ?? null,
                 'district' => $data['district'] ?? null,
             ]);
+
+            PrivacyConsent::create([
+                'user_id' => $user->id,
+                'consent_type' => 'account_registration',
+                'policy_version' => 'privacy-policy-v1',
+                'purpose' => 'Account creation, identity verification and delivery of requested SetuServe services.',
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'granted_at' => now(),
+            ]);
+
+            return $user;
         });
 
         AuditLog::create([
