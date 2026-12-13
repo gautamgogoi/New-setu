@@ -202,8 +202,22 @@ class ApplicationController
             return response()->json(['message' => 'Only approved partners can submit applications.'], 403);
         }
 
-        $service = \App\Models\Service::findOrFail($data['service_id']);
-        $product = isset($data['product_id']) ? \App\Models\Product::find($data['product_id']) : null;
+        // Applications may only be created for services and products that
+        // are currently published and visible in the partner marketplace.
+        $service = \App\Models\Service::query()
+            ->where('is_active', true)
+            ->where('is_visible', true)
+            ->where('is_published', true)
+            ->findOrFail($data['service_id']);
+
+        $product = null;
+        if (isset($data['product_id'])) {
+            $product = \App\Models\Product::query()
+                ->where('service_id', $service->id)
+                ->where('is_active', true)
+                ->where('is_published', true)
+                ->findOrFail($data['product_id']);
+        }
 
         if ($product && $product->service_id !== $service->id) {
             return response()->json([
@@ -233,11 +247,18 @@ class ApplicationController
 
         // Required fields of the published form are enforced server-side so a
         // request can never bypass the form rules with a direct API call.
-        // This only applies to submissions that explicitly reference a form,
-        // which is how the partner workspace submits requests.
+        // Enforce the currently published form whenever one exists. A
+        // client must not bypass required fields by omitting form_id.
         $requestedFormId = $request->input('form_id');
 
-        if ($formVersion && $requestedFormId) {
+        if ($formVersion) {
+            if ($requestedFormId && (int) $requestedFormId !== (int) $formVersion->form?->id) {
+                return response()->json([
+                    'message' => 'The selected application form is no longer current. Please reload the application.',
+                    'errors' => ['form_id' => ['Reload the service form and try again.']],
+                ], 422);
+            }
+
             $requiredFields = \App\Models\FormField::whereIn(
                 'form_section_id',
                 \App\Models\FormSection::where('form_version_id', $formVersion->id)->pluck('id')
