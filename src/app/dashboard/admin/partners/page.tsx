@@ -239,8 +239,8 @@ export default function AdminPartnersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Partners"
-        description="Register, verify and manage service centres across the network."
+        title="Partner Network"
+        description="Register and manage Retail Partners, Distributors and Master Distributors."
         actions={
           <>
             <RefreshButton onClick={() => void partners.reload()} pending={partners.loading} />
@@ -248,7 +248,7 @@ export default function AdminPartnersPage() {
               <DialogTrigger asChild>
                 <Button>
                   <Plus className="size-4" aria-hidden />
-                  Register partner
+                  Add partner
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -303,13 +303,14 @@ export default function AdminPartnersPage() {
                       required
                     />
                   </Field> : null}
-                  <Field label="Email" htmlFor="p-email" error={fieldErrors.email}>
+                  <Field label="Email" htmlFor="p-email" required={form.partner_type !== "retail_partner"} error={fieldErrors.email}>
                     <Input
                       id="p-email"
                       type="email"
                       value={form.email}
                       onChange={(e) => update("email", e.target.value)}
                       className="h-11 text-base"
+                      required={form.partner_type !== "retail_partner"}
                     />
                   </Field>
                   <Field label="Mobile" htmlFor="p-mobile" required error={fieldErrors.mobile}>
@@ -405,7 +406,7 @@ export default function AdminPartnersPage() {
                       Cancel
                     </Button>
                     <Button type="submit" disabled={submitting}>
-                      {submitting ? "Registering…" : "Register partner"}
+                      {submitting ? "Registering…" : form.partner_type === "retail_partner" ? "Register Retail Partner" : form.partner_type === "distributor" ? "Register Distributor" : "Register Master Distributor"}
                     </Button>
                   </DialogFooter>
                 </form>
