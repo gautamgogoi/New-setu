@@ -148,6 +148,12 @@ export type MarketplaceCategory = {
 export type MarketplaceServiceDetail = {
   service: MarketplaceCard;
   products: MarketplaceCard[];
+  application_metadata?: {
+    service_name: string;
+    service_type: string | null;
+    category_name: string | null;
+    provider_name: string | null;
+  };
   referral: ReferralSettingSummary[];
 };
 
