@@ -22,8 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
             // versioned /api/v1 contract. Register core auth, public and
             // account endpoints on the same prefix so the frontend proxy
             // does not receive 404 responses for login and public services.
+            // api_core.php already defines its own v1 route group.
+            // Keep only the framework's /api prefix here to avoid
+            // accidentally registering auth and public endpoints at
+            // /api/v1/v1.
             Route::middleware('api')
-                ->prefix('api/v1')
+                ->prefix('api')
                 ->group(function () {
                     $coreRoutes = require base_path('routes/api_core.php');
 
