@@ -68,6 +68,17 @@ import {
 } from "@/components/dashboard/shared";
 import type { Application, Partner, WalletSummary } from "@/components/dashboard/types";
 
+type PartnerDetailsResponse = {
+  partner: Partner;
+  documents?: Array<{
+    id?: number | string;
+    document_type?: string | null;
+    file_name?: string | null;
+    original_name?: string | null;
+    status?: string | null;
+  }>;
+};
+
 const STATUS_OPTIONS = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED", "INACTIVE"];
 const CENTRE_TYPES = ["RETAIL_CENTRE", "KIOSK", "BRANCH", "AUTHORISED_CENTRE"];
 
@@ -122,7 +133,8 @@ export default function AdminPartnersPage() {
 
   const partners = useResource<Paginated<Partner>>(path);
 
-  const detail = useResource<Partner>(detailId ? `/partners/${detailId}` : null);
+  const detail = useResource<PartnerDetailsResponse>(detailId ? `/partners/${detailId}` : null);
+  const detailPartner = detail.data?.partner;
   const wallet = useResource<WalletSummary>(detailId ? `/partners/${detailId}/wallet` : null);
   const apps = useResource<Paginated<Application>>(
     detailId ? `/partners/${detailId}/applications` : null,
@@ -497,7 +509,7 @@ export default function AdminPartnersPage() {
           <SheetHeader>
             <SheetTitle>Partner details</SheetTitle>
             <SheetDescription>
-              {detail.data?.business_name ?? "Loading partner…"}
+              {detailPartner?.business_name ?? "Loading partner…"}
             </SheetDescription>
           </SheetHeader>
 
@@ -506,47 +518,47 @@ export default function AdminPartnersPage() {
               <TableSkeleton rows={3} cols={2} />
             ) : detail.error ? (
               <ErrorBanner message={detail.error} onRetry={() => void detail.reload()} />
-            ) : detail.data ? (
+            ) : detailPartner ? (
               <>
                 <SectionCard title="Profile">
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <dt className="text-muted-foreground">Partner code</dt>
-                      <dd className="font-mono">{detail.data.partner_code ?? "—"}</dd>
+                      <dd className="font-mono">{detailPartner.partner_code ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Status</dt>
                       <dd>
-                        <StatusBadge status={detail.data.status} />
+                        <StatusBadge status={detailPartner.status} />
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Owner</dt>
-                      <dd>{detail.data.owner_name ?? "—"}</dd>
+                      <dd>{detailPartner.owner_name ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Contact</dt>
-                      <dd>{detail.data.mobile ?? detail.data.email ?? "—"}</dd>
+                      <dd>{detailPartner.mobile ?? detailPartner.email ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Location</dt>
                       <dd>
-                        {[detail.data.state, detail.data.district].filter(Boolean).join(", ") || "—"}
+                        {[detailPartner.state, detailPartner.district].filter(Boolean).join(", ") || "—"}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Registered</dt>
-                      <dd>{formatDate(detail.data.created_at)}</dd>
+                      <dd>{formatDate(detailPartner.created_at)}</dd>
                     </div>
                   </dl>
                 </SectionCard>
 
                 <SectionCard title="KYC documents">
-                  {(detail.data.kyc_documents?.length ?? 0) === 0 ? (
+                  {(detail.data.documents?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">No KYC documents uploaded.</p>
                   ) : (
                     <ul className="space-y-2">
-                      {detail.data.kyc_documents?.map((doc, index) => (
+                      {detail.data.documents?.map((doc, index) => (
                         <li
                           key={String(doc.id ?? index)}
                           className="flex items-center justify-between gap-3 rounded-lg border p-3"
@@ -622,7 +634,7 @@ export default function AdminPartnersPage() {
                 </SectionCard>
 
                 <SectionCard title="Assign relationship manager">
-                  <AssignRmForm partner={detail.data} onAssign={assignRm} />
+                  <AssignRmForm partner={detailPartner} onAssign={assignRm} />
                 </SectionCard>
               </>
             ) : null}
