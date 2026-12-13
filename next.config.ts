@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 /**
- * The production build is compiled by Turbopack on shared hosting with a
- * small memory budget, so the production configuration does the minimum
- * amount of work that is actually needed to serve the site.
+ * The production build runs on shared hosting with a small memory budget,
+ * so the production configuration does the minimum amount of work needed
+ * to serve the site.
  */
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -11,10 +11,6 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents: false,
   experimental: {
-    // Run the React Compiler inside Turbopack as native code instead of
-    // routing every source file through Babel in a Node.js worker. Same
-    // compiler semantics, a large reduction in build CPU and peak memory.
-    turbopackRustReactCompiler: true,
     // Cap build parallelism. The shared hosting build box has a small RAM
     // budget and the default worker count scales with the host CPU count.
     cpus: 2,
