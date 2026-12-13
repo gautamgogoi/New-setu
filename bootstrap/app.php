@@ -18,8 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function () {
+            // The Next.js frontend and the rest of the API use the
+            // versioned /api/v1 contract. Register core auth, public and
+            // account endpoints on the same prefix so the frontend proxy
+            // does not receive 404 responses for login and public services.
             Route::middleware('api')
-                ->prefix('api')
+                ->prefix('api/v1')
                 ->group(function () {
                     $coreRoutes = require base_path('routes/api_core.php');
 
