@@ -66,7 +66,21 @@ import {
   TableWrap,
   useResource,
 } from "@/components/dashboard/shared";
-import type { Application, Partner, WalletSummary } from "@/components/dashboard/types";
+import type { Application, Partner } from "@/components/dashboard/types";
+
+type PartnerDetailsResponse = {
+  partner: Partner;
+  documents?: Array<{
+    id?: number | string;
+    doc_type?: string | null;
+    original_name?: string | null;
+    status?: string | null;
+  }>;
+  wallet?: { main_balance?: number; commission_balance?: number };
+  applications?: Application[];
+  application_count?: number;
+  commission?: { total?: number; credited?: number; eligible?: number; transactions_count?: number; wallet_balance?: number };
+};
 
 const STATUS_OPTIONS = ["PENDING", "APPROVED", "REJECTED", "SUSPENDED", "INACTIVE"];
 const CENTRE_TYPES = ["RETAIL_CENTRE", "KIOSK", "BRANCH", "AUTHORISED_CENTRE"];
@@ -122,11 +136,8 @@ export default function AdminPartnersPage() {
 
   const partners = useResource<Paginated<Partner>>(path);
 
-  const detail = useResource<Partner>(detailId ? `/partners/${detailId}` : null);
-  const wallet = useResource<WalletSummary>(detailId ? `/partners/${detailId}/wallet` : null);
-  const apps = useResource<Paginated<Application>>(
-    detailId ? `/partners/${detailId}/applications` : null,
-  );
+  const detail = useResource<PartnerDetailsResponse>(detailId ? `/partners/${detailId}` : null);
+  const detailPartner = detail.data?.partner;
 
   React.useEffect(() => {
     void Promise.resolve().then(() => {
@@ -497,7 +508,7 @@ export default function AdminPartnersPage() {
           <SheetHeader>
             <SheetTitle>Partner details</SheetTitle>
             <SheetDescription>
-              {detail.data?.business_name ?? "Loading partner…"}
+              {detailPartner?.business_name ?? "Loading partner…"}
             </SheetDescription>
           </SheetHeader>
 
@@ -506,57 +517,57 @@ export default function AdminPartnersPage() {
               <TableSkeleton rows={3} cols={2} />
             ) : detail.error ? (
               <ErrorBanner message={detail.error} onRetry={() => void detail.reload()} />
-            ) : detail.data ? (
+            ) : detail.data && detailPartner ? (
               <>
                 <SectionCard title="Profile">
                   <dl className="grid grid-cols-2 gap-3 text-sm">
                     <div>
                       <dt className="text-muted-foreground">Partner code</dt>
-                      <dd className="font-mono">{detail.data.partner_code ?? "—"}</dd>
+                      <dd className="font-mono">{detailPartner.partner_code ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Status</dt>
                       <dd>
-                        <StatusBadge status={detail.data.status} />
+                        <StatusBadge status={detailPartner.status} />
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Owner</dt>
-                      <dd>{detail.data.owner_name ?? "—"}</dd>
+                      <dd>{detailPartner.owner_name ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Contact</dt>
-                      <dd>{detail.data.mobile ?? detail.data.email ?? "—"}</dd>
+                      <dd>{detailPartner.mobile ?? detailPartner.email ?? "—"}</dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Location</dt>
                       <dd>
-                        {[detail.data.state, detail.data.district].filter(Boolean).join(", ") || "—"}
+                        {[detailPartner.state, detailPartner.district].filter(Boolean).join(", ") || "—"}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Registered</dt>
-                      <dd>{formatDate(detail.data.created_at)}</dd>
+                      <dd>{formatDate(detailPartner.created_at)}</dd>
                     </div>
                   </dl>
                 </SectionCard>
 
                 <SectionCard title="KYC documents">
-                  {(detail.data.kyc_documents?.length ?? 0) === 0 ? (
+                  {(detail.data.documents?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">No KYC documents uploaded.</p>
                   ) : (
                     <ul className="space-y-2">
-                      {detail.data.kyc_documents?.map((doc, index) => (
+                      {detail.data.documents?.map((doc, index) => (
                         <li
                           key={String(doc.id ?? index)}
                           className="flex items-center justify-between gap-3 rounded-lg border p-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">
-                              {doc.document_type ?? "Document"}
+                              {doc.doc_type ?? "Document"}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
-                              {doc.file_name ?? "—"}
+                              {doc.original_name ?? "—"}
                             </p>
                           </div>
                           <StatusBadge status={doc.status} />
@@ -567,40 +578,32 @@ export default function AdminPartnersPage() {
                 </SectionCard>
 
                 <SectionCard title="Wallet">
-                  {wallet.loading ? (
-                    <TableSkeleton rows={2} cols={2} />
-                  ) : wallet.error ? (
-                    <InlineError message={wallet.error} />
-                  ) : (
-                    <dl className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <dt className="text-muted-foreground">Balance</dt>
-                        <dd className="font-semibold">{formatINR(wallet.data?.balance ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Available</dt>
-                        <dd>{formatINR(wallet.data?.available ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Pending</dt>
-                        <dd>{formatINR(wallet.data?.pending ?? 0)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Commission credited</dt>
-                        <dd>{formatINR(wallet.data?.total_credited_commission ?? 0)}</dd>
-                      </div>
-                    </dl>
-                  )}
+                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <dt className="text-muted-foreground">Main wallet balance</dt>
+                      <dd className="font-semibold">{formatINR(detail.data.wallet?.main_balance ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission wallet balance</dt>
+                      <dd>{formatINR(detail.data.wallet?.commission_balance ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission credited</dt>
+                      <dd>{formatINR(detail.data.commission?.credited ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">Commission eligible</dt>
+                      <dd>{formatINR(detail.data.commission?.eligible ?? 0)}</dd>
+                    </div>
+                  </dl>
                 </SectionCard>
 
                 <SectionCard title="Applications">
-                  {apps.loading ? (
-                    <TableSkeleton rows={3} cols={2} />
-                  ) : (apps.data?.data?.length ?? 0) === 0 ? (
+                  {(detail.data.applications?.length ?? 0) === 0 ? (
                     <p className="text-sm text-muted-foreground">No applications yet.</p>
                   ) : (
                     <ul className="space-y-2">
-                      {apps.data?.data.map((app) => (
+                      {detail.data.applications?.map((app) => (
                         <li
                           key={app.id}
                           className="flex items-center justify-between gap-3 rounded-lg border p-3"
@@ -622,7 +625,7 @@ export default function AdminPartnersPage() {
                 </SectionCard>
 
                 <SectionCard title="Assign relationship manager">
-                  <AssignRmForm partner={detail.data} onAssign={assignRm} />
+                  <AssignRmForm partner={detailPartner} onAssign={assignRm} />
                 </SectionCard>
               </>
             ) : null}
