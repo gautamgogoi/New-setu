@@ -502,6 +502,7 @@ class ServiceComposerController extends Controller
     public function serviceTypes(Request $request): JsonResponse
     {
         $this->authorizePermission($request, 'services.view');
+        $this->types->ensureBuiltIn();
 
         return $this->ok(
             ServiceType::orderBy('sort_order')->orderBy('id')->get()
