@@ -52,7 +52,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Personal access tokens expire after seven days; users can sign in again
+    // to receive a fresh token. This limits the impact of a leaked token.
+    'expiration' => 10080,
 
     /*
     |--------------------------------------------------------------------------

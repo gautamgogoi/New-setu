@@ -53,6 +53,14 @@ export function PartnerRegistrationForm({
           autoComplete: "new-password",
           hint: "At least 8 characters.",
         },
+        {
+          name: "password_confirmation",
+          label: "Confirm password",
+          type: "password",
+          required: true,
+          minLength: 8,
+          autoComplete: "new-password",
+        },
       ]
     : [];
 
@@ -129,6 +137,15 @@ export function PartnerRegistrationForm({
       colSpan: 2,
       placeholder: "Shop / centre address with landmark",
     },
+    {
+      name: "privacy_consent",
+      label: "I have read and agree to the Privacy Policy.",
+      type: "checkbox",
+      required: true,
+      colSpan: 2,
+      linkHref: "/privacy-policy",
+      linkLabel: "Read Privacy Policy",
+    },
   ];
 
   const handleSubmit = async (values: FormValues) => {
@@ -143,6 +160,8 @@ export function PartnerRegistrationForm({
             email: values.email,
             mobile: values.mobile,
             password: values.password,
+            password_confirmation: values.password_confirmation,
+            privacy_consent: values.privacy_consent === "1",
             role: "retail_partner",
             business_name: values.business_name,
             owner_name: values.owner_name,
@@ -177,6 +196,7 @@ export function PartnerRegistrationForm({
           district: values.district,
           pincode: values.pincode,
           address: values.address,
+          privacy_consent: values.privacy_consent === "1",
         },
       },
     );
@@ -252,6 +272,15 @@ export function FieldAgentForm() {
       required: true,
       placeholder: "e.g. Lucknow",
     },
+    {
+      name: "privacy_consent",
+      label: "I have read and agree to the Privacy Policy and Terms of Service.",
+      type: "checkbox",
+      required: true,
+      colSpan: 2,
+      linkHref: "/privacy-policy",
+      linkLabel: "Read Privacy Policy",
+    },
   ];
 
   const handleSubmit = async (values: FormValues) => {
@@ -267,6 +296,7 @@ export function FieldAgentForm() {
           password: values.password,
           state: values.state,
           district: values.district,
+          privacy_consent: values.privacy_consent === "1",
         },
       },
     );

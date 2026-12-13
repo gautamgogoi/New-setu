@@ -34,7 +34,7 @@ class StoreApplicationRequest extends FormRequest
             'documents' => ['nullable', 'array'],
             'documents.*.doc_type' => ['required', 'string', 'max:80'],
             'documents.*.label' => ['nullable', 'string', 'max:120'],
-            'documents.*.file' => ['required', 'file', 'max:5120'],
+            'documents.*.file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:5120'],
 
             // The applicant must explicitly accept the service request consent.
             'consent' => ['required', 'accepted'],

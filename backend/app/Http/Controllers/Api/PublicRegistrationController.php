@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Centre;
 use App\Models\FieldAgent;
 use App\Models\Partner;
+use App\Models\PrivacyConsent;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\CodeGenerator;
@@ -59,6 +60,7 @@ class PublicRegistrationController extends Controller
             'district' => ['required', 'string', 'max:80'],
             'pincode' => ['nullable', 'string', 'max:10'],
             'address' => ['nullable', 'string', 'max:1000'],
+            'privacy_consent' => ['required', 'accepted'],
         ]);
 
         if (! in_array($data['centre_type'], $this->centreTypes, true)) {
@@ -67,7 +69,7 @@ class PublicRegistrationController extends Controller
             ]);
         }
 
-        $partner = DB::transaction(function () use ($data) {
+        $partner = DB::transaction(function () use ($data, $request) {
             $partner = Partner::create([
                 'partner_code' => CodeGenerator::next('partners', 'partner_code', 'SS-PTR'),
                 'centre_code' => CodeGenerator::next('partners', 'centre_code', 'SS-CTR'),
@@ -97,6 +99,16 @@ class PublicRegistrationController extends Controller
                 'is_primary' => true,
             ]);
 
+            PrivacyConsent::create([
+                'partner_id' => $partner->id,
+                'consent_type' => 'partner_registration',
+                'policy_version' => 'privacy-policy-v1',
+                'purpose' => 'Partner onboarding, centre verification and delivery of requested platform services.',
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'granted_at' => now(),
+            ]);
+
             return $partner;
         });
 
@@ -122,6 +134,7 @@ class PublicRegistrationController extends Controller
             'password' => ['nullable', 'string', 'min:8', 'max:120'],
             'state' => ['required', 'string', 'max:80'],
             'district' => ['required', 'string', 'max:80'],
+            'privacy_consent' => ['required', 'accepted'],
         ]);
 
         if (! empty($data['email']) && User::query()->where('email', $data['email'])->exists()) {
@@ -137,7 +150,7 @@ class PublicRegistrationController extends Controller
         $password = $data['password'] ?? Str::password(12);
         $chosen = ! empty($data['password']);
 
-        $result = DB::transaction(function () use ($data, $password) {
+        $result = DB::transaction(function () use ($data, $password, $request) {
             // A field agent always needs an email address for the login, so
             // a reserved placeholder is used when the applicant did not give
             // one. The address can never receive mail.
@@ -164,6 +177,16 @@ class PublicRegistrationController extends Controller
                 'email' => $data['email'] ?? null,
                 'kyc_status' => 'pending',
                 'status' => 'active',
+            ]);
+
+            PrivacyConsent::create([
+                'user_id' => $user->id,
+                'consent_type' => 'field_agent_registration',
+                'policy_version' => 'privacy-policy-v1',
+                'purpose' => 'Field agent onboarding, identity verification and delivery of requested platform services.',
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'granted_at' => now(),
             ]);
 
             return [
