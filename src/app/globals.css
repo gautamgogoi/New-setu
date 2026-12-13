@@ -1,0 +1,281 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --brand-navy: oklch(0.28 0.06 258);
+  --brand-navy-foreground: oklch(0.99 0 0);
+  --brand-blue: oklch(0.62 0.17 250);
+  --brand-blue-foreground: oklch(0.99 0 0);
+  --brand-orange: oklch(0.72 0.17 55);
+  --brand-orange-foreground: oklch(0.2 0.03 55);
+  --brand-surface: oklch(0.97 0.005 250);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.28 0.06 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0.005 250);
+  --accent-foreground: oklch(0.28 0.06 258);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.62 0.17 250);
+  --chart-1: oklch(0.28 0.06 258);
+  --chart-2: oklch(0.62 0.17 250);
+  --chart-3: oklch(0.72 0.17 55);
+  --chart-4: oklch(0.55 0.12 200);
+  --chart-5: oklch(0.62 0.16 145);
+  --sidebar: oklch(0.28 0.06 258);
+  --sidebar-foreground: oklch(0.96 0.01 250);
+  --sidebar-primary: oklch(0.62 0.17 250);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.34 0.05 258);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.4 0.05 258);
+  --sidebar-ring: oklch(0.62 0.17 250);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Hide Next.js error overlay portal */
+nextjs-portal {
+  display: none !important;
+}
+
+@theme inline {
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-navy-foreground: var(--brand-navy-foreground);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-blue-foreground: var(--brand-blue-foreground);
+  --color-brand-orange: var(--brand-orange);
+  --color-brand-orange-foreground: var(--brand-orange-foreground);
+  --color-brand-surface: var(--brand-surface);
+}
+
+/* ---------------------------------------------------------------------------
+   Marketing site design system
+   Decorative layers, gradients and motion used across the public pages.
+   --------------------------------------------------------------------------- */
+
+@theme {
+  --animate-float-slow: float-slow 7s ease-in-out infinite;
+  --animate-float-slower: float-slow 11s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 3.2s ease-out infinite;
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* Layered brand gradient used for hero backdrops. */
+@utility bg-brand-mesh {
+  background-color: var(--brand-navy);
+  background-image:
+    radial-gradient(at 12% 18%, color-mix(in oklch, var(--brand-blue) 55%, transparent) 0px, transparent 55%),
+    radial-gradient(at 88% 8%, color-mix(in oklch, var(--brand-orange) 40%, transparent) 0px, transparent 45%),
+    radial-gradient(at 70% 88%, color-mix(in oklch, var(--brand-blue) 40%, transparent) 0px, transparent 50%),
+    linear-gradient(160deg, var(--brand-navy) 0%, color-mix(in oklch, var(--brand-navy) 82%, #000) 100%);
+}
+
+/* Fine engineering grid, great as a low-contrast overlay. */
+@utility bg-grid-lines {
+  background-image:
+    linear-gradient(to right, color-mix(in oklch, var(--brand-navy) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--brand-navy) 8%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@utility bg-grid-lines-light {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* Soft light wash for light sections. */
+@utility bg-brand-wash {
+  background-image:
+    radial-gradient(at 0% 0%, color-mix(in oklch, var(--brand-blue) 12%, transparent) 0px, transparent 45%),
+    radial-gradient(at 100% 100%, color-mix(in oklch, var(--brand-orange) 14%, transparent) 0px, transparent 45%);
+}
+
+@utility text-brand-gradient {
+  background-image: linear-gradient(
+    100deg,
+    var(--brand-orange) 0%,
+    color-mix(in oklch, var(--brand-orange) 55%, #ffffff) 45%,
+    #ffffff 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted panel used over the navy hero. */
+@utility glass-panel {
+  background-color: color-mix(in oklch, #ffffff 8%, transparent);
+  border: 1px solid color-mix(in oklch, #ffffff 16%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+@utility glass-panel-light {
+  background-color: color-mix(in oklch, #ffffff 72%, transparent);
+  border: 1px solid color-mix(in oklch, var(--brand-navy) 8%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* Elevated marketing card with a soft brand shadow. */
+@utility card-elevated {
+  box-shadow:
+    0 1px 2px color-mix(in oklch, var(--brand-navy) 6%, transparent),
+    0 12px 30px -12px color-mix(in oklch, var(--brand-navy) 22%, transparent);
+}
+
+@utility card-elevated-lg {
+  box-shadow:
+    0 2px 4px color-mix(in oklch, var(--brand-navy) 6%, transparent),
+    0 26px 60px -22px color-mix(in oklch, var(--brand-navy) 38%, transparent);
+}
+
+/* Subtle lift on hover for interactive cards. */
+@utility card-lift {
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 2px 4px color-mix(in oklch, var(--brand-navy) 8%, transparent),
+      0 30px 60px -24px color-mix(in oklch, var(--brand-navy) 40%, transparent);
+  }
+}
+
+@utility ring-accent-soft {
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--brand-blue) 22%, transparent);
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

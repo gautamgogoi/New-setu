@@ -1,0 +1,14 @@
+# ---------------------------------------------------------------------------
+# Cron entries for SetuServe
+#
+# Add through Hostinger hPanel > Advanced > Cron Jobs, or through crontab on
+# a VPS. Replace /home/user/setuserve with the real absolute path to the
+# Laravel application.
+# ---------------------------------------------------------------------------
+
+# Laravel scheduler: expires stale UPI payment orders (every minute) and
+# reconciles payments (every five minutes).
+* * * * * cd /home/user/setuserve/backend && php artisan schedule:run >> /dev/null 2>&1
+
+# Queue worker for deferred jobs (notifications, exports, reconciliation).
+# Run it as a supervised background process, not as a cron job.

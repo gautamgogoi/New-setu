@@ -1,0 +1,30 @@
+# Hostinger shared hosting — Node.js application on the apex domain
+#
+# Place this file in the document root of the Node.js application
+# (public_html / the folder configured as the Node app root).
+#
+# Hostinger's Node.js deployment writes a similar file automatically; use this
+# one only when the automatic proxy is missing or points at the wrong port.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Preserve the Authorization header for the Laravel API.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Everything that is not a real file is handled by the Node.js server.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [L,QSA]
+</IfModule>
+
+<IfModule mod_proxy.c>
+    ProxyPass / http://127.0.0.1:3000/
+    ProxyPassReverse / http://127.0.0.1:3000/
+</IfModule>
+
+# Never expose the Laravel application files on the shared host.
+<FilesMatch "\.(env|sql|log|json|lock)$">
+    Require all denied
+</FilesMatch>

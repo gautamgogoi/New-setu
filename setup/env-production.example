@@ -1,0 +1,76 @@
+# SetuServe — production environment reference
+#
+# The browser installer at /setup writes a real `.env` for you. This file is a
+# reference for the values the installer applies, and for manual installs.
+
+APP_NAME=SetuServe
+APP_ENV=production
+APP_KEY=
+APP_DEBUG=false
+APP_URL=https://setuserve.com
+
+APP_LOCALE=en
+APP_FALLBACK_LOCALE=en
+APP_FAKER_LOCALE=en_US
+
+APP_TIMEZONE=Asia/Kolkata
+
+APP_MAINTENANCE_DRIVER=file
+
+BCRYPT_ROUNDS=12
+
+LOG_CHANNEL=stack
+LOG_STACK=daily
+LOG_DEPRECATIONS_CHANNEL=null
+LOG_LEVEL=error
+
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=setuserve
+DB_USERNAME=setuserve
+DB_PASSWORD=
+
+SESSION_DRIVER=database
+SESSION_LIFETIME=120
+SESSION_ENCRYPT=false
+SESSION_PATH=/
+SESSION_DOMAIN=null
+SESSION_SECURE_COOKIE=true
+SESSION_SAME_SITE=lax
+
+BROADCAST_CONNECTION=log
+FILESYSTEM_DISK=public
+QUEUE_CONNECTION=database
+
+CACHE_STORE=database
+
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=
+MAIL_PORT=587
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM_ADDRESS="support@setuserve.com"
+MAIL_FROM_NAME="${APP_NAME}"
+
+# Canonical public origin of the Next.js frontend.
+FRONTEND_URL=https://setuserve.com
+
+# Hosts allowed to receive stateful (cookie) API authentication.
+SANCTUM_STATEFUL_DOMAINS=setuserve.com,www.setuserve.com,api.setuserve.com
+
+# Reverse proxies in front of the app. Use "*" only when the app is not
+# reachable directly from the internet.
+TRUSTED_PROXIES=*
+
+# ---------------------------------------------------------------------------
+# Frontend (Next.js standalone server) environment — set these in the process
+# manager, not in a file inside the app.
+# ---------------------------------------------------------------------------
+# NODE_ENV=production
+# PORT=3000
+# HOSTNAME=127.0.0.1
+# LARAVEL_API_URL=http://127.0.0.1:8000
+#   VPS variant:              Laravel runs on the same host.
+#   Hostinger shared hosting: Laravel runs on api.setuserve.com.
