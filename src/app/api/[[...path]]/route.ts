@@ -21,6 +21,7 @@ const HOP_BY_HOP = new Set([
 function targetBase(): string {
   const configured = process.env.LARAVEL_API_URL?.replace(/\/$/, "");
   if (configured) return configured;
+  if (process.env.NODE_ENV === "production") return "https://api.setuserve.com";
   const port = process.env.LARAVEL_API_PORT ?? "8000";
   return `http://127.0.0.1:${port}`;
 }
