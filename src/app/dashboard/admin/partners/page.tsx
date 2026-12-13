@@ -154,6 +154,7 @@ export default function AdminPartnersPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const submitRegister = async () => {
+    setSubmitting(true);
     setFormError(null);
     setFieldErrors({});
     try {
