@@ -100,7 +100,7 @@ class DistributorController extends Controller
             'email' => ['required', 'email', 'max:180'],
             'state' => ['nullable', 'string', 'max:80'],
             'district' => ['nullable', 'string', 'max:80'],
-            'master_distributor_id' => ['nullable', 'integer', 'exists:master_distributors,id'],
+            'master_distributor_id' => ['required', 'integer', 'exists:master_distributors,id'],
             'bank_name' => ['nullable', 'string', 'max:120'],
             'bank_account_number' => ['nullable', 'string', 'max:40'],
             'bank_ifsc' => ['nullable', 'string', 'max:20'],
