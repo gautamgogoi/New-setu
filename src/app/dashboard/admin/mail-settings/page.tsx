@@ -47,7 +47,7 @@ export default function MailSettingsPage() {
       if(!selectedUser && eligible.data?.length) setSelectedUser(String(eligible.data[0].id));
     } catch(e) { setError(e instanceof Error?e.message:"Could not load mail settings"); }
     finally { setLoading(false); }
-  },[selectedUser]);
+  },[selectedUser,isSuperAdmin]);
 
   React.useEffect(()=>{void load();},[load]);
 
@@ -100,13 +100,13 @@ export default function MailSettingsPage() {
       <form onSubmit={linkMailbox} className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
         <div className="space-y-2"><Label>Employee account</Label><select className="h-11 w-full rounded-md border bg-background px-3 text-sm" value={selectedUser} onChange={e=>setSelectedUser(e.target.value)}><option value="">Select employee</option>{users.map(u=><option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}</select></div>
         <div className="space-y-2"><Label>Hostinger mailbox resource ID</Label><Input value={resourceId} onChange={e=>setResourceId(e.target.value)} placeholder="e.g. ACxxxxxxxx"/></div>
-        <Button type="submit" disabled={saving||!isSuperAdmin}><Plus className="mr-2 size-4"/>Assign mailbox</Button>
+        <Button type="submit" disabled={saving||!canManage}><Plus className="mr-2 size-4"/>Assign mailbox</Button>
         <div className="flex items-center gap-2 md:col-span-3"><Switch checked={active} onCheckedChange={setActive}/><Label>Activate mailbox access immediately</Label></div>
       </form>
-      {!isSuperAdmin?<p className="mt-3 text-xs text-muted-foreground">Mailbox assignments require Super Admin access.</p>:null}
+      {!canManage?<p className="mt-3 text-xs text-muted-foreground">Mailbox assignments require the mailbox management permission.</p>:null}
       <div className="mt-5 overflow-x-auto">
         {mappings.length===0?<EmptyState title="No employee mailboxes linked" description="Link an existing Hostinger mailbox to an official employee account."/>:
-          <table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Employee</th><th className="p-3">Official email</th><th className="p-3">Mailbox resource</th><th className="p-3">Access</th><th className="p-3">Action</th></tr></thead><tbody>{mappings.map(m=><tr key={m.id} className="border-b last:border-0"><td className="p-3 font-medium">{m.name}</td><td className="p-3">{m.email_address}</td><td className="p-3 font-mono text-xs">{m.mailbox_resource_id}</td><td className="p-3"><Badge variant={m.is_active?"default":"secondary"}>{m.is_active?"Active":"Suspended"}</Badge></td><td className="p-3"><Button variant="outline" size="sm" disabled={!isSuperAdmin} onClick={()=>void setMailboxActive(m,!m.is_active)}>{m.is_active?"Suspend":"Activate"}</Button></td></tr>)}</tbody></table>}
+          <table className="w-full min-w-[650px] text-sm"><thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Employee</th><th className="p-3">Official email</th><th className="p-3">Mailbox resource</th><th className="p-3">Access</th><th className="p-3">Action</th></tr></thead><tbody>{mappings.map(m=><tr key={m.id} className="border-b last:border-0"><td className="p-3 font-medium">{m.name}</td><td className="p-3">{m.email_address}</td><td className="p-3 font-mono text-xs">{m.mailbox_resource_id}</td><td className="p-3"><Badge variant={m.is_active?"default":"secondary"}>{m.is_active?"Active":"Suspended"}</Badge></td><td className="p-3"><Button variant="outline" size="sm" disabled={!canManage} onClick={()=>void setMailboxActive(m,!m.is_active)}>{m.is_active?"Suspend":"Activate"}</Button></td></tr>)}</tbody></table>}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">Employee accounts must use their own @setuserve.com email address. The application verifies the signed-in user's address against the assigned mailbox.</p>
     </SectionCard>
