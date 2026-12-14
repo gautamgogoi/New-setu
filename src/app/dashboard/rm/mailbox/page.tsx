@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ErrorBanner, EmptyState, PageHeader, RefreshButton } from "@/components/dashboard/shared";
 import {
-  Archive, ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight,
-  FileText, Inbox, Mail, MailPlus, MoreHorizontal, Paperclip, RefreshCw,
+  Archive, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight,
+  FileText, Inbox, Mail, MailPlus, Paperclip, RefreshCw,
   Search, Send, Settings2, ShieldAlert, Star, Trash2, X
 } from "lucide-react";
 
