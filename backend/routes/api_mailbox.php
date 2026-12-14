@@ -9,9 +9,15 @@ return function () {
         Route::get('/mailbox/bootstrap', [MailboxController::class, 'bootstrap']);
         Route::get('/mailbox/folders', [MailboxController::class, 'folders']);
         Route::get('/mailbox/messages', [MailboxController::class, 'messages']);
+        Route::post('/mailbox/messages/search', [MailboxController::class, 'searchMessages']);
+        Route::post('/mailbox/folders', [MailboxController::class, 'createFolder']);
+        Route::post('/mailbox/drafts', [MailboxController::class, 'createDraft']);
+        Route::get('/mailbox/quota', [MailboxController::class, 'quota']);
         Route::get('/mailbox/messages/{folder}/{uid}', [MailboxController::class, 'showMessage'])->where('uid', '[0-9]+');
         Route::post('/mailbox/messages', [MailboxController::class, 'send']);
         Route::post('/mailbox/messages/{folder}/{uid}/read', [MailboxController::class, 'markRead'])->where('uid', '[0-9]+');
+        Route::post('/mailbox/messages/{folder}/{uid}/move', [MailboxController::class, 'moveMessage'])->where('uid', '[0-9]+');
+        Route::patch('/mailbox/messages/{folder}/{uid}/flags', [MailboxController::class, 'updateFlags'])->where('uid', '[0-9]+');
 
         Route::get('/admin/mailboxes/settings', [MailboxController::class, 'mailSettings']);
         Route::put('/admin/mailboxes/settings', [MailboxController::class, 'updateMailSettings']);
