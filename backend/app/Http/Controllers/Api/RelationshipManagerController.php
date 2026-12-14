@@ -21,6 +21,91 @@ class RelationshipManagerController extends Controller
 {
     use InteractsWithApi;
 
+    /**
+     * Read-only workload summary for all relationship managers.
+     * Counts active assigned applications and outstanding follow-up tasks;
+     * it does not modify assignments or any customer records.
+     */
+    public function workload(Request $request): JsonResponse
+    {
+        $this->authorizePermission($request, 'rms.view');
+
+        $query = RelationshipManager::query()
+            ->with(['user:id,name,email,mobile,status'])
+            ->withCount([
+                'applications as workload_count' => function ($applications) {
+                    $applications->whereNull('completed_at')
+                        ->whereNotIn('status', ['DISBURSED', 'REJECTED', 'CANCELLED', 'COMPLETED']);
+                },
+                'applications as total_applications_count',
+            ])
+            ->addSelect([
+                'open_follow_up_tasks' => RmFollowUpTask::query()
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('relationship_manager_id', 'relationship_managers.id')
+                    ->whereNotIn('status', ['completed', 'closed', 'cancelled']),
+                'overdue_follow_up_tasks' => RmFollowUpTask::query()
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('relationship_manager_id', 'relationship_managers.id')
+                    ->whereNotIn('status', ['completed', 'closed', 'cancelled'])
+                    ->whereNotNull('due_date')
+                    ->whereDate('due_date', '<', now()->toDateString()),
+            ]);
+
+        if ($request->filled('status')) {
+            $query->where('status', strtolower((string) $request->input('status')));
+        }
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($builder) use ($search) {
+                $builder->where('rm_code', 'like', '%'.$search.'%')
+                    ->orWhereHas('user', function ($userQuery) use ($search) {
+                        $userQuery->where('name', 'like', '%'.$search.'%')
+                            ->orWhere('email', 'like', '%'.$search.'%')
+                            ->orWhere('mobile', 'like', '%'.$search.'%');
+                    });
+            });
+        }
+
+        $paginator = $query->orderByDesc('id')->paginate($this->perPage($request));
+        $items = collect($paginator->items())->map(function (RelationshipManager $rm) {
+            $limit = (int) $rm->workload_limit;
+            $count = (int) $rm->workload_count;
+
+            return [
+                'id' => $rm->id,
+                'rm_code' => $rm->rm_code,
+                'name' => $rm->user?->name,
+                'email' => $rm->user?->email,
+                'mobile' => $rm->user?->mobile,
+                'status' => $rm->status,
+                'states' => $rm->states ? json_decode($rm->states, true) : [],
+                'districts' => $rm->districts ? json_decode($rm->districts, true) : [],
+                'service_category_ids' => $rm->service_category_ids ? json_decode($rm->service_category_ids, true) : [],
+                'workload_limit' => $limit,
+                'workload_count' => $count,
+                'total_applications_count' => (int) $rm->total_applications_count,
+                'open_follow_up_tasks' => (int) $rm->open_follow_up_tasks,
+                'overdue_follow_up_tasks' => (int) $rm->overdue_follow_up_tasks,
+                'capacity_remaining' => max(0, $limit - $count),
+                'utilization_percent' => $limit > 0 ? round(($count / $limit) * 100, 1) : null,
+            ];
+        })->values();
+
+        return response()->json([
+            'data' => $items,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $this->authorizePermission($request, 'rms.view');
