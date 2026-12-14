@@ -25,11 +25,11 @@ const addressText = (value: unknown): string => {
   if (Array.isArray(value)) return value.map(addressText).join(", ");
   if (value && typeof value === "object") {
     const v = value as Record<string, unknown>;
-    return [v.name, v.address, v.email].filter(Boolean).join(" ") || "";
+    return v.address ? (v.name ? String(v.name)+" <"+String(v.address)+">" : String(v.address)) : String(v.email??"");
   }
   return "";
 };
-const uidOf = (m: MailMessage) => Number(m.uid ?? m.id ?? 0);
+const addressOnly = (value: unknown): string => {\n  if(Array.isArray(value)) return value.map(addressOnly).filter(Boolean).join(", ");\n  if(value && typeof value === "object") { const v=value as Record<string,unknown>; return String(v.address??v.email??""); }\n  if(typeof value === "string") return value.match(/<([^>]+)>/)?.[1] ?? value;\n  return "";\n};\nconst uidOf = (m: MailMessage) => Number(m.uid ?? m.id ?? 0);
 const isSeen = (m: MailMessage) => typeof m.unseen === "boolean" ? !m.unseen : Boolean(m.seen || (Array.isArray(m.flags) && m.flags.includes("\\Seen")));
 const fileAsBase64 = (file: File) => new Promise<string>((resolve,reject) => {
   const reader = new FileReader();
@@ -101,7 +101,7 @@ export default function MailboxPage() {
     const address = from.match(/<([^>]+)>/)?.[1] ?? from;
     const original = String(selected.subject ?? "");
     setTo(mode==="forward"?"":address);
-    setCc(mode==="replyAll"?addressText(selected.to):"");
+    const allRecipients = [addressOnly(selected.to),addressOnly(selected.cc)].filter(Boolean).join(", ");\n    setCc(mode==="replyAll"?allRecipients.split(",").map(x=>x.trim()).filter(x=>x && x.toLowerCase()!==email.toLowerCase()).join(", "):"");
     setSubject((mode==="forward"?"Fwd: ":"Re: ")+original.replace(/^(re:|fwd:)\\s*/i,""));
     const quoted = String(detail?.body?.text ?? selected.snippet ?? "");
     setBody(mode==="forward"?"\n\n---------- Forwarded message ----------\n"+quoted:"\n\n> "+quoted.replace(/\n/g,"\n> "));
