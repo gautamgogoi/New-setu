@@ -9,7 +9,7 @@ return function () {
         Route::get('/mailbox/bootstrap', [MailboxController::class, 'bootstrap']);
         Route::get('/mailbox/folders', [MailboxController::class, 'folders']);
         Route::get('/mailbox/messages', [MailboxController::class, 'messages']);
-        Route::post('/mailbox/messages/search', [MailboxController::class, 'searchMessages']);
+        Route::get('/mailbox/messages/search', [MailboxController::class, 'searchMessages']);
         Route::post('/mailbox/folders', [MailboxController::class, 'createFolder']);
         Route::post('/mailbox/drafts', [MailboxController::class, 'createDraft']);
         Route::get('/mailbox/quota', [MailboxController::class, 'quota']);
