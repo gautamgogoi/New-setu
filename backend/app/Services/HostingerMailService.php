@@ -61,6 +61,49 @@ class HostingerMailService
         $this->request()->post($this->path($id, '/send'), $payload)->throw();
     }
 
+    public function searchMessages(string $id, string $folder, array $criteria, int $page, int $perPage): array
+    {
+        $r = $this->request()->post(
+            $this->path($id, '/folders/' . rawurlencode($folder) . '/messages/search') . '?page=' . $page . '&perPage=' . min(100, max(1, $perPage)),
+            $criteria
+        )->throw();
+        return ['data' => $r->json('data', []), 'pagination' => $r->json('pagination')];
+    }
+
+    public function moveMessage(string $id, string $folder, int $uid, string $targetFolder): void
+    {
+        $this->request()->post(
+            $this->path($id, '/folders/' . rawurlencode($folder) . '/messages/' . $uid . '/move'),
+            ['targetFolder' => $targetFolder]
+        )->throw();
+    }
+
+    public function updateFlags(string $id, string $folder, int $uid, array $addFlags = [], array $removeFlags = []): array
+    {
+        $payload = [];
+        if ($addFlags) $payload['addFlags'] = $addFlags;
+        if ($removeFlags) $payload['removeFlags'] = $removeFlags;
+        return $this->request()->patch(
+            $this->path($id, '/folders/' . rawurlencode($folder) . '/messages/' . $uid),
+            $payload
+        )->throw()->json('data', []);
+    }
+
+    public function createDraft(string $id, array $payload): array
+    {
+        return $this->request()->post($this->path($id, '/drafts'), $payload)->throw()->json('data', []);
+    }
+
+    public function quota(string $id): array
+    {
+        return $this->request()->get($this->path($id, '/quota'))->throw()->json('data', []);
+    }
+
+    public function createFolder(string $id, string $name): array
+    {
+        return $this->request()->post($this->path($id, '/folders'), ['name' => $name])->throw()->json('data', []);
+    }
+
     public function markRead(string $id, string $folder, int $uid): array
     {
         return $this->request()->patch(
