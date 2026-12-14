@@ -13,7 +13,7 @@ import { PageHeader, ErrorBanner, EmptyState } from "@/components/dashboard/shar
 import { cn } from "@/lib/utils";
 import { Archive, ArrowLeft, ChevronDown, Mail, MailOpen, Menu, Moon, MoreHorizontal, PenSquare, RefreshCw, Reply, ReplyAll, Search, Send, Star, Trash2, Forward, Sun, X } from "lucide-react";
 
-type MailFolder = { name?: string; path?: string; delimiter?: string; total?: number; unread?: number; };
+type MailFolder = { name?: string; path?: string; delimiter?: string; total?: number; unread?: number; specialUse?: string | null; messageCount?: number; unreadCount?: number; };
 type MailMessage = {
   uid?: number; id?: number; subject?: string; from?: unknown; to?: unknown; date?: string; internalDate?: string;
   seen?: boolean; flags?: string[]; snippet?: string; preview?: string; text?: string; html?: string;
@@ -22,7 +22,7 @@ type MailMessage = {
 type MessageResponse = { data?: MailMessage[]; pagination?: unknown };
 type DetailResponse = { data?: { message?: MailMessage; body?: { text?: string; html?: string; [key:string]: unknown } } };
 
-const folderNames = ["INBOX", "Sent", "Drafts", "Spam", "Trash", "Archive"];
+const folderNames = ["INBOX", "INBOX.Sent", "INBOX.Drafts", "INBOX.Spam", "INBOX.Trash"];
 const label = (value: string) => value.toLowerCase() === "inbox" ? "Inbox" : value;
 const addressText = (value: unknown): string => {
   if (typeof value === "string") return value;
@@ -115,9 +115,9 @@ export default function MailboxPage() {
     if (!recipients.length || !subject.trim() || !body.trim()) { toast.error("Add a recipient, subject and message."); return; }
     setSending(true);
     try {
-      await api("/mailbox/messages", {method:"POST",body:{to:recipients,cc:cc.split(/[;,]/).map(x=>x.trim()).filter(Boolean),subject,text:body}});
+      const encodedAttachments = await Promise.all(attachments.map(async file=>({filename:file.name,content:await fileAsBase64(file),contentType:file.type||"application/octet-stream",encoding:"base64"})));\n      const payload:Record<string,unknown> = {to:recipients,cc:cc.split(/[;,]/).map(x=>x.trim()).filter(Boolean),subject,text:body,attachments:encodedAttachments};\n      if(replyRef) payload[replyRef.kind==="reply"?"inReplyTo":"forwardOf"]={uid:replyRef.uid,folder:replyRef.folder};\n      await api("/mailbox/messages", {method:"POST",body:payload});
       toast.success("Message accepted for delivery");
-      setCompose(false); setTo(""); setCc(""); setSubject(""); setBody("");
+      setCompose(false); setTo(""); setCc(""); setSubject(""); setBody(""); setAttachments([]); setReplyRef(null);
       if (folder.toLowerCase() === "sent") void loadMessages(folder);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Message could not be sent"); }
     finally { setSending(false); }
