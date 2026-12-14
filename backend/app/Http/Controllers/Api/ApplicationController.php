@@ -16,6 +16,7 @@ use App\Models\Partner;
 use App\Models\ApplicationStatus;
 use App\Models\StatusTransition;
 use App\Services\CommissionService;
+use App\Services\DocumentsVaultService;
 use App\Services\Communication\ApplicationCommunicationService;
 use App\Services\WalletService;
 use App\Support\AuditLogger;
@@ -33,6 +34,7 @@ class ApplicationController
         private readonly WalletService $walletService,
         private readonly CommissionService $commissionService,
         private readonly ApplicationCommunicationService $communicationService,
+        private readonly DocumentsVaultService $documentsVault,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -396,6 +398,12 @@ class ApplicationController
 
             return $application;
         });
+
+        try {
+            $this->documentsVault->syncApplication($application->fresh(['customer', 'service', 'product', 'partner', 'assignedRm.user', 'responses.formField', 'documents']));
+        } catch (\Throwable $e) {
+            Log::error('Application submitted but documents vault sync failed', ['application_id' => $application->id, 'error' => $e->getMessage()]);
+        }
 
         return response()->json([
             'application' => $this->summary($application->fresh(['customer', 'service'])),

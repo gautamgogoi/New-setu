@@ -56,6 +56,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Employees", href: "/dashboard/admin/employees", icon: Users },
   { label: "Relationship Managers", href: "/dashboard/admin/rms", icon: UserSquare2 },
   { label: "Official Mailboxes", href: "/dashboard/admin/mailboxes", icon: Mail },
+  { label: "Documents Vault", href: "/dashboard/admin/documents-vault", icon: FileStack, permission: "applications.view" },
   { label: "Services", href: "/dashboard/admin/services", icon: FileStack },
   { label: "Add New Service", href: "/dashboard/admin/services/new", icon: PlusCircle, permission: "services.create" },
   { label: "Manage Categories", href: "/dashboard/admin/services/categories", icon: ListChecks, permission: "services.view" },
@@ -112,6 +113,7 @@ export const RM_NAV: NavItem[] = [
   { label: "Customers", href: "/dashboard/admin/customers", icon: UsersRound },
   { label: "Disbursements", href: "/dashboard/rm?tab=disbursements", icon: Landmark },
   { label: "Official Mailbox", href: "/dashboard/rm/mailbox", icon: Mail },
+  { label: "Documents Vault", href: "/dashboard/rm/documents-vault", icon: FileStack, permission: "applications.view" },
   { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
 ];
 

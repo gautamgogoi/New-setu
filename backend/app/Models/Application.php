@@ -102,4 +102,9 @@ class Application extends Model
     {
         return $this->hasMany(ApplicationCommunication::class);
     }
+
+    public function vaultDocuments()
+    {
+        return $this->hasMany(DocumentVaultItem::class);
+    }
 }
