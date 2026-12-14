@@ -70,9 +70,11 @@ function ShellSkeleton() {
 }
 
 function NavList({ items, pathname, onNavigate }: { items: NavItem[]; pathname: string; onNavigate?: () => void }) {
+  const { can } = useAuth();
+  const visibleItems = items.filter((item) => !item.permission || can(item.permission));
   return (
     <SidebarMenu>
-      {items.map((item) => {
+      {visibleItems.map((item) => {
         const isActive =
           item.href.split("#")[0] === pathname ||
           (item.href.split("#")[0] !== "/dashboard/admin" &&
