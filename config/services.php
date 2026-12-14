@@ -30,7 +30,7 @@ return [
 
     'hostinger_mail' => [
         'base_url' => env('HOSTINGER_MAIL_API_URL', 'https://api.mail.hostinger.com'),
-        'api_token' => env('HOSTINGER_MAIL_API_TOKEN'),
+        'api_token' => env('HOSTINGER_MAIL_API_TOKEN') ?: (is_file(__DIR__.'/hostinger_mail_secret.php') ? require __DIR__.'/hostinger_mail_secret.php' : null),
     ],
 
     'slack' => [
