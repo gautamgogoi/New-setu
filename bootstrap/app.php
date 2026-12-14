@@ -76,6 +76,9 @@ return Application::configure(basePath: dirname(__DIR__))
                     $routes();
                 });
 
+            $mailboxRoutes = require base_path('routes/api_mailbox.php');
+            $mailboxRoutes();
+
             $crmRoutes = require base_path('routes/api_crm.php');
 
             $crmRoutes();
