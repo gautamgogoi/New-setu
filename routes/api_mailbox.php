@@ -4,8 +4,8 @@ use App\\Http\\Controllers\\Api\\MailboxController;
 use Illuminate\\Support\\Facades\\Route;
 
 return function () {
-    // bootstrap/app.php already mounts this file under /api/v1.
-    Route::middleware(['api', 'auth:sanctum'])->group(function () {
+    // This route file is loaded outside the other API route groups.
+    Route::prefix('api/v1')->middleware(['api', 'auth:sanctum'])->group(function () {
         Route::get('/mailbox/bootstrap', [MailboxController::class, 'bootstrap']);
         Route::get('/mailbox/folders', [MailboxController::class, 'folders']);
         Route::get('/mailbox/messages', [MailboxController::class, 'messages']);
