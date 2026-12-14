@@ -55,14 +55,16 @@ class RmWorkloadController
         }
 
         if ($data['availability_status'] === 'available') {
-            $rm->forceFill([
-                'availability_status' => 'available',
-                'leave_starts_at' => null,
-                'leave_ends_at' => null,
-                'backup_rm_id' => null,
-                'availability_note' => $data['note'] ?? null,
-            ])->save();
-            return response()->json(['message' => 'RM marked available. Existing cases were not moved.', 'transferred' => 0]);
+            $result = $this->workload->restoreCasesAfterLeave(
+                $rm,
+                $request->user()->id,
+                $data['note'] ?? 'RM returned from leave. Eligible active cases restored to the original RM.'
+            );
+
+            return response()->json([
+                'message' => 'RM marked available. Eligible active cases have been restored.',
+                ...$result,
+            ]);
         }
 
         $rm->forceFill([
