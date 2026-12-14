@@ -34,7 +34,7 @@ const DEFAULT_FOLDERS = [
   { id: "INBOX.Trash", label: "Trash", icon: Trash2 },
 ];
 
-function senderOf(m: MailItem) {
+function senderOf(m: Partial<MailItem>) {
   if (typeof m.from === "string") return m.from;
   return m.from?.name || m.from?.address || "Unknown sender";
 }
