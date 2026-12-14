@@ -88,7 +88,7 @@ const EMPLOYEE_EMPTY: EmployeeForm = {
   district: "",
   joining_date: "",
   salary: "",
-  status: "ACTIVE",
+  status: "active",
   reporting_manager_id: "",
   permissions: [],
 };
@@ -101,7 +101,7 @@ const RM_EMPTY: RmForm = {
   states: [],
   districts: [],
   workload_limit: "25",
-  status: "ACTIVE",
+  status: "active",
 };
 
 function TagInput({
@@ -195,7 +195,7 @@ export function StaffManager({ kind }: { kind: Kind }) {
   const [deleting, setDeleting] = React.useState<Employee | RelationshipManager | null>(null);
 
   const list = useResource<Paginated<Employee | RelationshipManager>>(
-    `${endpoint}${qs({ search: search.trim(), status: status === "ALL" ? "" : status, page })}`,
+    `${endpoint}${qs({ search: search.trim(), status: status === "ALL" ? "" : status.toLowerCase(), page })}`,
   );
   const categories = useResource<Paginated<ServiceCategory>>(
     isEmployee ? null : "/services/categories?per_page=100",
@@ -232,7 +232,7 @@ export function StaffManager({ kind }: { kind: Kind }) {
         district: emp.district ?? "",
         joining_date: emp.joining_date ? String(emp.joining_date).slice(0, 10) : "",
         salary: emp.salary != null ? String(emp.salary) : "",
-        status: emp.status ?? "ACTIVE",
+        status: (emp.status ?? "active").toLowerCase(),
         reporting_manager_id: emp.reporting_manager_id ? String(emp.reporting_manager_id) : "",
         permissions: emp.permissions ?? [],
       });
@@ -246,7 +246,7 @@ export function StaffManager({ kind }: { kind: Kind }) {
         states: rm.states ?? [],
         districts: rm.districts ?? [],
         workload_limit: rm.workload_limit != null ? String(rm.workload_limit) : "25",
-        status: rm.status ?? "ACTIVE",
+        status: (rm.status ?? "active").toLowerCase(),
       });
     }
     setOpen(true);
@@ -360,9 +360,9 @@ export function StaffManager({ kind }: { kind: Kind }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All statuses</SelectItem>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
-                  <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -587,9 +587,9 @@ export function StaffManager({ kind }: { kind: Kind }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ACTIVE">Active</SelectItem>
-                      <SelectItem value="INACTIVE">Inactive</SelectItem>
-                      <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="suspended">Suspended</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
@@ -662,9 +662,9 @@ export function StaffManager({ kind }: { kind: Kind }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ACTIVE">Active</SelectItem>
-                      <SelectItem value="INACTIVE">Inactive</SelectItem>
-                      <SelectItem value="SUSPENDED">Suspended</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="suspended">Suspended</SelectItem>
                     </SelectContent>
                   </Select>
                 </Field>
