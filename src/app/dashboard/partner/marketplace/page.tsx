@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { EmptyState, ErrorBanner, LoadingBlock, PageHeader, RefreshButton } from "@/components/dashboard/shared";
+import { EmptyState, ErrorBanner, LoadingBlock, PageHeader, RefreshButton, useResource } from "@/components/dashboard/shared";
 import { ServiceCardGrid } from "@/components/dashboard/service-card";
 import { type MarketplaceCard, type MarketplaceCategory } from "@/components/dashboard/marketplace-types";
 
@@ -101,7 +101,7 @@ export default function PartnerMarketplacePage() {
 
           {categoryList.length ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {categoryList.map((category, index) => {
+              {categoryList.map((category: MarketplaceCategory, index: number) => {
                 const Icon = iconFor(category.name);
                 return (
                   <button key={category.id} type="button" onClick={() => openCategory(category)} className="group text-left">
