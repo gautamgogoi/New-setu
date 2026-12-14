@@ -12,7 +12,7 @@ class MailboxController extends Controller {
  public function __construct(private readonly HostingerMailService $mail) {}
  public function bootstrap(Request $r): JsonResponse {
   $m=$this->mapping($r);
-  return response()->json(['data'=>['email'=>$m->email_address,'display_name'=>$r->user()->name,'connected'=>(bool)(DB::table('mail_provider_settings')->where('provider','hostinger')->value('encrypted_token') ?: config('services.hostinger_mail.api_token')),'provider'=>'Hostinger Email']]);
+  return response()->json(['data'=>['email'=>$m->email_address,'display_name'=>User::find($m->user_id)?->name ?? $r->user()->name,'connected'=>(bool)(DB::table('mail_provider_settings')->where('provider','hostinger')->value('encrypted_token') ?: config('services.hostinger_mail.api_token')),'provider'=>'Hostinger Email']]);
  }
  public function folders(Request $r): JsonResponse { $m=$this->mapping($r); return $this->proxy(fn()=>response()->json(['data'=>$this->mail->folders($m->mailbox_resource_id)])); }
  public function messages(Request $r): JsonResponse {
@@ -84,8 +84,16 @@ class MailboxController extends Controller {
   abort_unless($u && strtolower((string)$u->email)==='gautam@setuserve.com' && $u->hasRole('super_admin'),403,'Only the designated Super Admin can manage mail provider credentials.');
  }
  private function mapping(Request $r): object {
-  $m=DB::table('user_mailboxes')->where('user_id',$r->user()->id)->where('is_active',true)->first();
-  abort_unless($m && strcasecmp($m->email_address,(string)$r->user()->email)===0,404,'Your official mailbox is not linked. Contact an administrator.');return $m;
+  $actor=$r->user();
+  $targetUserId=(int)$actor->id;
+  if($r->filled('mailbox_user_id') && (int)$r->input('mailbox_user_id') !== (int)$actor->id) {
+   $this->superAdmin($r);
+   $targetUserId=(int)$r->input('mailbox_user_id');
+  }
+  $target=User::findOrFail($targetUserId);
+  $m=DB::table('user_mailboxes')->where('user_id',$targetUserId)->where('is_active',true)->first();
+  abort_unless($m && strcasecmp($m->email_address,(string)$target->email)===0,404,'The selected official mailbox is not linked or is suspended.');
+  return $m;
  }
  private function admin(Request $r): void {$u=$r->user();abort_unless($u && ($u->hasRole('super_admin') || $u->hasPermission('mailboxes.manage')),403,'Mailbox management permission required.');}
  private function audit(Request $r,string $event,string $email,array $meta=[]): void {
