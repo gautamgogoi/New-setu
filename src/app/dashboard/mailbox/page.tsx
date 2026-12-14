@@ -29,7 +29,13 @@ const addressText = (value: unknown): string => {
   }
   return "";
 };
-const addressOnly = (value: unknown): string => {\n  if(Array.isArray(value)) return value.map(addressOnly).filter(Boolean).join(", ");\n  if(value && typeof value === "object") { const v=value as Record<string,unknown>; return String(v.address??v.email??""); }\n  if(typeof value === "string") return value.match(/<([^>]+)>/)?.[1] ?? value;\n  return "";\n};\nconst uidOf = (m: MailMessage) => Number(m.uid ?? m.id ?? 0);
+const addressOnly = (value: unknown): string => {
+  if(Array.isArray(value)) return value.map(addressOnly).filter(Boolean).join(", ");
+  if(value && typeof value === "object") { const v=value as Record<string,unknown>; return String(v.address??v.email??""); }
+  if(typeof value === "string") return value.match(/<([^>]+)>/)?.[1] ?? value;
+  return "";
+};
+const uidOf = (m: MailMessage) => Number(m.uid ?? m.id ?? 0);
 const isSeen = (m: MailMessage) => typeof m.unseen === "boolean" ? !m.unseen : Boolean(m.seen || (Array.isArray(m.flags) && m.flags.includes("\\Seen")));
 const fileAsBase64 = (file: File) => new Promise<string>((resolve,reject) => {
   const reader = new FileReader();
