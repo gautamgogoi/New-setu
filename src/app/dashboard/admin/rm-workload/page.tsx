@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-type RM = {id:number;name:string;email?:string;status:string;availability_status:string;backup_rm_id:number|null;workload_limit:number;active_cases_count:number};
+type RM = {id:number;name:string;email?:string;status:string;availability_status:string;leave_starts_at?:string|null;leave_ends_at?:string|null;backup_rm_id:number|null;workload_limit:number;active_cases_count:number};
 type Payload = {data:RM[];eligible:{id:number;name:string;active_cases_count:number}[]};
 
 export default function RmWorkloadPage(){
@@ -35,6 +35,6 @@ export default function RmWorkloadPage(){
    <div className="grid gap-2 sm:grid-cols-2">{eligible.map(r=><label key={r.id} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" checked={targets.includes(r.id)} onChange={e=>setTargets(v=>e.target.checked?[...v,r.id]:v.filter(x=>x!==r.id))}/><span className="flex-1">{r.name}</span><Badge variant="secondary">{r.active_cases_count} cases</Badge></label>)}</div>
    <Button variant="outline" disabled={busy||targets.length===0} onClick={()=>void balance()}>Balance all assigned active cases</Button>
   </CardContent></Card>
-  <Card><CardContent className="p-4"><h2 className="mb-3 font-semibold">RM workload</h2><div className="space-y-2">{rows.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{r.email??"No email"} · Limit {r.workload_limit}</p></div><div className="flex items-center gap-2"><Badge variant={r.availability_status==="available"?"secondary":"destructive"}>{r.availability_status.replace("_"," ")}</Badge><Badge>{r.active_cases_count} active cases</Badge></div></div>)}</div></CardContent></Card>
+  <Card><CardContent className="p-4"><h2 className="mb-3 font-semibold">RM workload</h2><div className="space-y-2">{rows.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><p className="font-medium">{r.name}</p><p className="text-xs text-muted-foreground">{r.email??"No email"} · Limit {r.workload_limit}{r.availability_status==="on_leave"&&r.leave_starts_at?` · Leave ${r.leave_starts_at.slice(0,10)}${r.leave_ends_at?` → ${r.leave_ends_at.slice(0,10)}`:""}`:""}</p></div><div className="flex items-center gap-2"><Badge variant={r.availability_status==="available"?"secondary":"destructive"}>{r.availability_status.replace("_"," ")}</Badge><Badge>{r.active_cases_count} active cases</Badge></div></div>)}</div></CardContent></Card>
  </div>;
 }
