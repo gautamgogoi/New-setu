@@ -17,8 +17,8 @@ type MailboxMapping = {id:number;user_id:number;email_address:string;mailbox_res
 type AuditEntry = {id:number;user_id?:number;mailbox_email:string;event:string;metadata?:unknown;ip_address?:string;created_at:string};
 
 export default function MailSettingsPage() {
-  const { hasRole } = useAuth();
-  const isSuperAdmin = hasRole("super_admin");
+  const { hasRole, can } = useAuth();
+  const isSuperAdmin = hasRole("super_admin");\n  const canManage = isSuperAdmin || can("mailboxes.manage");
   const [configured,setConfigured] = React.useState(false);
   const [baseUrl,setBaseUrl] = React.useState("https://api.mail.hostinger.com");
   const [token,setToken] = React.useState("");
@@ -37,7 +37,7 @@ export default function MailSettingsPage() {
     setLoading(true);setError(null);
     try {
       const [settings,eligible,linked,logs] = await Promise.all([
-        api<{data:{configured:boolean;base_url:string;token_hint?:string}}>("/admin/mailboxes/settings"),
+        isSuperAdmin ? api<{data:{configured:boolean;base_url:string;token_hint?:string}}>("/admin/mailboxes/settings") : Promise.resolve({data:{configured:false,base_url:"https://api.mail.hostinger.com"}}),
         api<{data:EligibleUser[]}>("/admin/mailboxes/eligible-users"),
         api<{data:MailboxMapping[]}>("/admin/mailboxes/mappings"),
         api<{data:AuditEntry[]}>("/admin/mailboxes/audit?per_page=30")
