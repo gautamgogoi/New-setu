@@ -43,6 +43,10 @@ function addressOf(value: unknown): string {
   if (value && typeof value === "object" && "address" in value) return String((value as {address?: unknown}).address ?? "");
   return "";
 }
+function addressesOf(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : value ? [value] : [];
+  return values.map(addressOf).map(x => x.trim()).filter(Boolean);
+}
 function folderLabel(value: string) {
   return value.split(/[./]/).filter(Boolean).pop()?.replace(/^./, c => c.toUpperCase()) || "Inbox";
 }
@@ -121,7 +125,9 @@ export default function RmMailboxPage() {
     setThreadRef(mode === "reply" || mode === "replyAll" || mode === "forward" ? {uid: item?.uid ?? 0, folder} : null);
     setAttachments([]);
     setTo(mode === "reply" || mode === "replyAll" ? from : "");
-    setCc("");
+    const self = (profile?.email ?? "").toLowerCase();
+    const replyAllCc = [...new Set([...addressesOf(message.to), ...addressesOf(message.cc)].filter(a => a.toLowerCase() !== self && a.toLowerCase() !== from.toLowerCase()))];
+    setCc(mode === "replyAll" ? replyAllCc.join(", ") : "");
     setSubject((mode === "reply" || mode === "replyAll" ? (/^re:/i.test(originalSubject) ? originalSubject : "Re: " + originalSubject) : mode === "forward" ? (/^fwd:/i.test(originalSubject) ? originalSubject : "Fwd: " + originalSubject) : ""));
     setBody(mode === "reply" || mode === "replyAll" ? "\n\nOn " + String(message.date ?? item?.date ?? "") + ", " + senderOf(item ?? {}) + " wrote:\n" + originalBody : mode === "forward" ? "\n\n---------- Forwarded message ----------\n" + originalBody : "");
     setComposeMode(mode); setSelected(null); setShowCc(mode === "replyAll");
