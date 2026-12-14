@@ -18,7 +18,8 @@ type AuditEntry = {id:number;user_id?:number;mailbox_email:string;event:string;m
 
 export default function MailSettingsPage() {
   const { hasRole, can } = useAuth();
-  const isSuperAdmin = hasRole("super_admin");\n  const canManage = isSuperAdmin || can("mailboxes.manage");
+  const isSuperAdmin = hasRole("super_admin");
+  const canManage = isSuperAdmin || can("mailboxes.manage");
   const [configured,setConfigured] = React.useState(false);
   const [baseUrl,setBaseUrl] = React.useState("https://api.mail.hostinger.com");
   const [token,setToken] = React.useState("");
