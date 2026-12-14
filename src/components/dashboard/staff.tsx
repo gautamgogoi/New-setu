@@ -321,7 +321,36 @@ export function StaffManager({ kind }: { kind: Kind }) {
     }
   };
 
-  const rows = list.data?.data ?? [];
+  const rows = (list.data?.data ?? []).map((record) => {
+    const raw = record as Employee & RelationshipManager & {
+      user?: { name?: string; email?: string; mobile?: string | null };
+    };
+    const asStringArray = (value: unknown): string[] => {
+      if (Array.isArray(value)) return value.map(String);
+      if (typeof value === "string") {
+        try {
+          const parsed: unknown = JSON.parse(value);
+          return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+          return value.trim() ? [value] : [];
+        }
+      }
+      return [];
+    };
+    return {
+      ...record,
+      name: raw.name ?? raw.user?.name ?? "",
+      email: raw.email ?? raw.user?.email ?? "",
+      mobile: raw.mobile ?? raw.user?.mobile ?? "",
+      ...(isEmployee
+        ? {}
+        : {
+            service_category_ids: asStringArray(raw.service_category_ids),
+            states: asStringArray(raw.states),
+            districts: asStringArray(raw.districts),
+          }),
+    } as Employee | RelationshipManager;
+  });
   const meta = list.data?.meta;
 
   return (
