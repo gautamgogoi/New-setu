@@ -107,8 +107,9 @@ export default function MailboxPage() {
     const address = from.match(/<([^>]+)>/)?.[1] ?? from;
     const original = String(selected.subject ?? "");
     setTo(mode==="forward"?"":address);
-    const allRecipients = [addressOnly(selected.to),addressOnly(selected.cc)].filter(Boolean).join(", ");\n    setCc(mode==="replyAll"?allRecipients.split(",").map(x=>x.trim()).filter(x=>x && x.toLowerCase()!==email.toLowerCase()).join(", "):"");
-    setSubject((mode==="forward"?"Fwd: ":"Re: ")+original.replace(/^(re:|fwd:)\\s*/i,""));
+    const allRecipients = [addressOnly(selected.to),addressOnly(selected.cc)].filter(Boolean).join(", ");
+    setCc(mode==="replyAll"?allRecipients.split(",").map(x=>x.trim()).filter(x=>x && x.toLowerCase()!==email.toLowerCase()).join(", "):"");
+    setSubject((mode==="forward"?"Fwd: ":"Re: ")+original.replace(/^(re:|fwd:)\s*/i,""));
     const quoted = String(detail?.body?.text ?? selected.snippet ?? "");
     setBody(mode==="forward"?"\n\n---------- Forwarded message ----------\n"+quoted:"\n\n> "+quoted.replace(/\n/g,"\n> "));
     setReplyRef({kind:mode==="forward"?"forward":"reply",uid:uidOf(selected),folder});
