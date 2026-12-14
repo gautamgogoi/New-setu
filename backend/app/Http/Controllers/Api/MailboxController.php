@@ -23,8 +23,28 @@ class MailboxController extends Controller {
   $m=$this->mapping($r);return $this->proxy(function()use($m,$folder,$uid,$r){$out=$this->mail->message($m->mailbox_resource_id,$folder,$uid);$this->audit($r,'message.read',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
  }
  public function send(Request $r): JsonResponse {
-  $m=$this->mapping($r);$d=$r->validate(['to'=>['required','array','min:1','max:10'],'to.*'=>['required','email','max:254'],'cc'=>['nullable','array','max:10'],'cc.*'=>['email','max:254'],'subject'=>['required','string','max:250'],'text'=>['required','string','max:30000']]);
-  return $this->proxy(function()use($m,$d,$r){$p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject']),'text'=>$d['text']];if(!empty($d['cc']))$p['cc']=array_values(array_unique($d['cc']));$this->mail->send($m->mailbox_resource_id,$p);$this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject']]);return response()->json(['message'=>'Hostinger accepted the email for delivery.'],202);});
+  $m=$this->mapping($r);
+  $d=$r->validate([
+   'to'=>['required','array','min:1','max:10'],'to.*'=>['required','email','max:254'],
+   'cc'=>['nullable','array','max:10'],'cc.*'=>['email','max:254'],
+   'bcc'=>['nullable','array','max:10'],'bcc.*'=>['email','max:254'],
+   'subject'=>['required','string','max:250'],'text'=>['nullable','string','max:30000'],'html'=>['nullable','string','max:50000'],
+   'attachments'=>['nullable','array','max:10'],'attachments.*.filename'=>['required_with:attachments','string','max:255'],
+   'attachments.*.content'=>['required_with:attachments','string','max:15000000'],
+   'attachments.*.contentType'=>['nullable','string','max:150'],
+   'attachments.*.cid'=>['nullable','string','max:255'],'attachments.*.encoding'=>['nullable','in:base64,utf8'],
+   'inReplyTo.uid'=>['nullable','integer','min:1'],'inReplyTo.folder'=>['nullable','string','max:120'],
+   'forwardOf.uid'=>['nullable','integer','min:1'],'forwardOf.folder'=>['nullable','string','max:120'],
+  ]);
+  if(empty($d['text']) && empty($d['html'])) throw ValidationException::withMessages(['text'=>'A plain-text or HTML message body is required.']);
+  if(!empty($d['inReplyTo']) && !empty($d['forwardOf'])) throw ValidationException::withMessages(['inReplyTo'=>'A message cannot be both a reply and a forward.']);
+  return $this->proxy(function()use($m,$d,$r){
+   $p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject'])];
+   foreach(['cc','bcc','text','html','attachments','inReplyTo','forwardOf'] as $key) if(!empty($d[$key])) $p[$key]=$d[$key];
+   $this->mail->send($m->mailbox_resource_id,$p);
+   $this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject'],'attachment_count'=>count($p['attachments']??[])]);
+   return response()->json(['message'=>'Hostinger accepted the email for delivery.'],202);
+  });
  }
  public function markRead(Request $r,string $folder,int $uid): JsonResponse {
   $m=$this->mapping($r);return $this->proxy(function()use($m,$folder,$uid,$r){$out=$this->mail->markRead($m->mailbox_resource_id,$folder,$uid);$this->audit($r,'message.mark_read',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
