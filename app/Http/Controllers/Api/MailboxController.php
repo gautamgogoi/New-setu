@@ -12,7 +12,7 @@ class MailboxController extends Controller {
  public function __construct(private readonly HostingerMailService $mail) {}
  public function bootstrap(Request $r): JsonResponse {
   $m=$this->mapping($r);
-  return response()->json(['data'=>['email'=>$m->email_address,'display_name'=>$r->user()->name,'connected'=>(bool)config('services.hostinger_mail.api_token'),'provider'=>'Hostinger Email']]);
+  return response()->json(['data'=>['email'=>$m->email_address,'display_name'=>$r->user()->name,'connected'=>(bool)(DB::table('mail_provider_settings')->where('provider','hostinger')->value('encrypted_token') ?: config('services.hostinger_mail.api_token')),'provider'=>'Hostinger Email']]);
  }
  public function folders(Request $r): JsonResponse { $m=$this->mapping($r); return $this->proxy(fn()=>response()->json(['data'=>$this->mail->folders($m->mailbox_resource_id)])); }
  public function messages(Request $r): JsonResponse {
