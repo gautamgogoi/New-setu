@@ -34,6 +34,7 @@ import {
   Gift,
   Landmark,
   Search,
+  Mail,
 } from "lucide-react";
 
 export type NavItem = {
@@ -54,6 +55,9 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Network Onboarding", href: "/dashboard/admin/network-onboarding", icon: UserSquare2, permission: "partners.view" },
   { label: "Employees", href: "/dashboard/admin/employees", icon: Users },
   { label: "Relationship Managers", href: "/dashboard/admin/rms", icon: UserSquare2 },
+  { label: "RM Workload & Leave", href: "/dashboard/admin/rm-workload", icon: Activity },
+  { label: "Official Mailboxes", href: "/dashboard/admin/mailboxes", icon: Mail },
+  { label: "Documents Vault", href: "/dashboard/admin/documents-vault", icon: FileStack, permission: "applications.view" },
   { label: "Services", href: "/dashboard/admin/services", icon: FileStack },
   { label: "Add New Service", href: "/dashboard/admin/services/new", icon: PlusCircle, permission: "services.create" },
   { label: "Manage Categories", href: "/dashboard/admin/services/categories", icon: ListChecks, permission: "services.view" },
@@ -62,6 +66,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Payment Manager", href: "/dashboard/admin/payments", icon: WalletCards, permission: "upi.view" },
   { label: "UPI Settings", href: "/dashboard/admin/upi-settings", icon: Settings, permission: "upi.configure" },
   { label: "Customers", href: "/dashboard/admin/customers", icon: UsersRound },
+  { label: "Offline Lead Verification", href: "/dashboard/admin/offline-lead-verification", icon: ClipboardList, permission: "marketplace.referral.verify" },
   { label: "Wallet & Commission", href: "/dashboard/admin/wallet-commission", icon: WalletCards },
   { label: "Blog", href: "/dashboard/admin/blog", icon: Newspaper },
   { label: "Support Tickets", href: "/dashboard/admin/support", icon: Headset },
@@ -108,6 +113,8 @@ export const RM_NAV: NavItem[] = [
   { label: "Application Queue", href: "/dashboard/rm", icon: ListChecks },
   { label: "Customers", href: "/dashboard/admin/customers", icon: UsersRound },
   { label: "Disbursements", href: "/dashboard/rm?tab=disbursements", icon: Landmark },
+  { label: "Official Mailbox", href: "/dashboard/rm/mailbox", icon: Mail },
+  { label: "Documents Vault", href: "/dashboard/rm/documents-vault", icon: FileStack, permission: "applications.view" },
   { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
 ];
 
@@ -192,6 +199,7 @@ export const RETAIL_PARTNER_NAV: NavItem[] = [
   { label: "Document Centre", href: "/dashboard/partner/documents", icon: FileStack },
   { label: "Referral Services", href: "/dashboard/partner/referral", icon: Link2 },
   { label: "Referral Tracking", href: "/dashboard/partner/referral-tracking", icon: Activity },
+  { label: "Offline Lead Tracking", href: "/dashboard/partner/offline-leads", icon: ClipboardList },
   { label: "Main Wallet", href: "/dashboard/partner/wallet", icon: Wallet },
   { label: "Add Money", href: "/dashboard/partner/wallet/add-money", icon: WalletCards },
   { label: "Wallet Transactions", href: "/dashboard/partner/wallet/transactions", icon: Receipt },
@@ -210,6 +218,75 @@ export const RETAIL_PARTNER_NAV: NavItem[] = [
   { label: "Agreement & Terms", href: "/dashboard/partner/terms", icon: FileText },
   { label: "My Account", href: "/dashboard/partner/account", icon: Settings },
   { label: "Change Password", href: "/dashboard/partner/password", icon: LockKeyhole },
+];
+
+/**
+ * Retail partner navigation is intentionally grouped into a small number of
+ * clear main menus. Keep RETAIL_PARTNER_NAV flat for route titles and mobile
+ * shortcuts; these groups only control the desktop and drawer presentation.
+ */
+export const RETAIL_PARTNER_NAV_GROUPS: NavGroup[] = [
+  {
+    title: "Workspace",
+    items: RETAIL_PARTNER_NAV.filter((item) => item.label === "Dashboard"),
+  },
+  {
+    title: "Services & Applications",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      ["Service Marketplace", "New Application", "My Applications", "Draft Applications"].includes(item.label),
+    ),
+  },
+  {
+    title: "Customers & Documents",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      ["Customer Management", "Document Centre"].includes(item.label),
+    ),
+  },
+  {
+    title: "Referrals & Leads",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      ["Referral Services", "Referral Tracking", "Offline Lead Tracking"].includes(item.label),
+    ),
+  },
+  {
+    title: "Wallet & Earnings",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      [
+        "Main Wallet",
+        "Add Money",
+        "Wallet Transactions",
+        "Commission & Earnings",
+        "Commission Wallet",
+        "Payout Requests",
+        "Service Charge Statements",
+        "Commission Statements",
+      ].includes(item.label),
+    ),
+  },
+  {
+    title: "Team & Support",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      [
+        "Assigned Field Agent",
+        "Relationship Manager",
+        "Notifications",
+        "Support & Help",
+        "Reports & Downloads",
+      ].includes(item.label),
+    ),
+  },
+  {
+    title: "Profile & Settings",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      [
+        "My Centre Profile",
+        "KYC & Bank Details",
+        "Agreement & Terms",
+        "My Account",
+        "Change Password",
+      ].includes(item.label),
+    ),
+  },
 ];
 
 /**

@@ -251,6 +251,12 @@ class PartnerMarketplaceController extends Controller
         return $this->ok([
             'service' => $this->card($service, null, $partner, true),
             'products' => $products->map(fn (Product $product) => $this->card($service, $product, $partner, true))->values(),
+            'application_metadata' => [
+                'service_name' => $service->name,
+                'service_type' => MarketplaceService::SERVICE_TYPES[$service->service_type] ?? $service->service_type,
+                'category_name' => $service->category?->name,
+                'provider_name' => $service->serviceProvider?->name,
+            ],
             'referral' => $referralPayload,
         ]);
     }

@@ -21,10 +21,12 @@ import {
   type MarketplaceServiceDetail,
 } from "@/components/dashboard/marketplace-types";
 import { api } from "@/lib/api";
+import { useQueryParam } from "@/components/dashboard/shared";
 
 export default function PartnerServiceDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
+  const productParam = useQueryParam("product_id");
 
   const [data, setData] = React.useState<MarketplaceServiceDetail | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -270,7 +272,7 @@ export default function PartnerServiceDetailPage() {
               </Button>
             ) : (
               <Button asChild className="min-h-11">
-                <Link href="/dashboard/partner/new-application">
+                <Link href={`/dashboard/partner/new-application?service_id=${service.service_id}${productParam ? `&product_id=${productParam}` : ""}`}>
                   {service.cta.label}
                 </Link>
               </Button>

@@ -20,6 +20,8 @@ class RelationshipManager extends Model
     protected $casts = [
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
+        'leave_starts_at' => 'datetime',
+        'leave_ends_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

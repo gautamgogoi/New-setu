@@ -69,11 +69,11 @@ export default function PartnerDocumentsPage() {
   const [uploading, setUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
 
-  const documents = useResource<PartnerDocument[]>("/partner/portal/documents");
-  const types = useResource<DocumentType[]>("/partner/portal/document-types");
+  const documents = useResource<{ data: PartnerDocument[] }>("/partner/portal/documents");
+  const types = useResource<{ data: DocumentType[] }>("/partner/portal/document-types");
 
-  const rows = documents.data ?? [];
-  const options = types.data ?? [];
+  const rows = documents.data?.data ?? [];
+  const options = types.data?.data ?? [];
 
   React.useEffect(() => {
     void Promise.resolve().then(() => {
@@ -144,6 +144,9 @@ export default function PartnerDocumentsPage() {
 
       {documents.error ? (
         <ErrorBanner message={documents.error} onRetry={() => void documents.reload()} />
+      ) : null}
+      {types.error ? (
+        <ErrorBanner message={types.error} onRetry={() => void types.reload()} />
       ) : null}
 
       <SectionCard

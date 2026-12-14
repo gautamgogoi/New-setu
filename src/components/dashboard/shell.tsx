@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  ChevronDown,
   LogOut,
   ShieldCheck,
   UserRound,
@@ -16,6 +17,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,7 +44,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { navForRole, pageTitleForPath, FIELD_AGENT_MOBILE_NAV, type NavItem } from "@/components/dashboard/nav";
+import { navForRole, pageTitleForPath, FIELD_AGENT_MOBILE_NAV, RETAIL_PARTNER_NAV_GROUPS, type NavItem, type NavGroup } from "@/components/dashboard/nav";
 import type { NotificationItem } from "@/components/dashboard/types";
 
 function ShellSkeleton() {
@@ -97,6 +99,46 @@ function NavList({ items, pathname, onNavigate }: { items: NavItem[]; pathname: 
         );
       })}
     </SidebarMenu>
+  );
+}
+
+function RetailPartnerNavGroups({ pathname }: { pathname: string }) {
+  const isItemActive = (item: NavItem) => {
+    const base = item.href.split("#")[0];
+    return base === pathname || (base !== "/dashboard/partner" && pathname.startsWith(`${base}/`));
+  };
+
+  return (
+    <div className="space-y-1">
+      {RETAIL_PARTNER_NAV_GROUPS.map((group: NavGroup) => {
+        const GroupIcon = group.items[0]?.icon;
+        const groupIsActive = group.items.some(isItemActive);
+
+        return (
+          <Collapsible key={group.title} defaultOpen={groupIsActive} className="group/nav-group">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <CollapsibleTrigger asChild>
+                  <SidebarMenuButton
+                    className="min-h-11 rounded-lg px-3 text-[13px] font-semibold text-white/85 hover:bg-white/10 hover:text-white data-[state=open]:bg-white/10 data-[state=open]:text-white"
+                    aria-expanded={undefined}
+                  >
+                    {GroupIcon ? <GroupIcon className="size-4 shrink-0 text-white/70" aria-hidden /> : null}
+                    <span>{group.title}</span>
+                    <ChevronDown className="ml-auto size-4 shrink-0 text-white/55 transition-transform duration-200 group-data-[state=open]/nav-group:rotate-180" aria-hidden />
+                  </SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <div className="ml-4 mt-1 border-l border-white/15 py-1 pl-2">
+                    <NavList items={group.items} pathname={pathname} />
+                  </div>
+                </CollapsibleContent>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </Collapsible>
+        );
+      })}
+    </div>
   );
 }
 
@@ -272,6 +314,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const items = navForRole(user.role?.slug);
   const title = pageTitleForPath(pathname);
   const isFieldAgent = user.role?.slug === "field_agent";
+  const isRetailPartner = user.role?.slug === "retail_partner";
 
   const handleSignOut = async () => {
     await signOut();
@@ -300,7 +343,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <SidebarGroup>
             <SidebarGroupLabel className="text-white/60">Menu</SidebarGroupLabel>
             <SidebarGroupContent>
-              <NavList items={items} pathname={pathname} />
+              {isRetailPartner ? <RetailPartnerNavGroups pathname={pathname} /> : <NavList items={items} pathname={pathname} />}
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>

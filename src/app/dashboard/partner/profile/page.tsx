@@ -55,7 +55,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export default function PartnerProfilePage() {
-  const profile = useResource<PartnerProfilePayload>("/partner/portal/profile");
+  const profile = useResource<{ data: PartnerProfilePayload }>("/partner/portal/profile");
   const [form, setForm] = React.useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -64,9 +64,9 @@ export default function PartnerProfilePage() {
 
   React.useEffect(() => {
     void Promise.resolve().then(() => {
-      if (!profile.data || hydrated) return;
+      if (!profile.data?.data || hydrated) return;
 
-      const partner = profile.data.partner;
+      const partner = profile.data.data.partner;
       setForm({
         business_name: partner.business_name ?? "",
         owner_name: partner.owner_name ?? "",
@@ -85,8 +85,8 @@ export default function PartnerProfilePage() {
     });
   }, [profile.data, hydrated]);
 
-  const partner = profile.data?.partner;
-  const centre = profile.data?.centre;
+  const partner = profile.data?.data.partner;
+  const centre = profile.data?.data.centre;
 
   const save = async () => {
     setSaving(true);

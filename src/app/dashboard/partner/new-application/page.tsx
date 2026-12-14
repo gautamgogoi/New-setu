@@ -110,7 +110,10 @@ export default function NewApplicationPage() {
 
   // A draft can be resumed from the Draft Applications list.
   const draftParam = useQueryParam("draft");
+  const serviceParam = useQueryParam("service_id");
+  const productParam = useQueryParam("product_id");
   const resumedRef = React.useRef<string | null>(null);
+  const prefilledRef = React.useRef<string | null>(null);
 
   // The catalogue is the only source of selectable services: only admin
   // published services appear here.
@@ -130,6 +133,22 @@ export default function NewApplicationPage() {
 
   const catalogueRows = catalogue.data?.data ?? [];
   const service = serviceDetail.data?.data.service ?? null;
+  const applicationMetadata = serviceDetail.data?.data.application_metadata;
+
+  // When the partner clicks Apply from a marketplace service/product, restore
+  // that selection directly instead of asking them to select it a second time.
+  React.useEffect(() => {
+    if (!serviceParam || resuming) return;
+    const key = `${serviceParam}:${productParam ?? ""}`;
+    if (prefilledRef.current === key) return;
+    const requestedId = Number(serviceParam);
+    if (!Number.isInteger(requestedId) || requestedId <= 0) return;
+    prefilledRef.current = key;
+    setServiceId(String(requestedId));
+    setProductId(productParam ?? "");
+    setStep(1);
+    setErrors({});
+  }, [serviceParam, productParam, resuming]);
   const products = serviceDetail.data?.data.products ?? [];
 
   // Resume a draft when the page is opened with ?draft={id}. The draft is
@@ -192,11 +211,66 @@ export default function NewApplicationPage() {
     [serviceForm.data],
   );
 
+  // Service metadata fields are supplied by the selected catalogue record.
+  // Match common admin-created field keys and labels, not just one exact spelling.
+  const metadataForField = React.useCallback((field: FormField, index: number) => {
+    const identity = [field.key, field.name, field.label]
+      .filter(Boolean)
+      .join("_")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    const compact = identity.replace(/_/g, "");
+    const matches = (...terms: string[]) => terms.some((term) => compact.includes(term));
+    if (matches("servicename", "nameofservice", "servicetitle")) {
+      return applicationMetadata?.service_name ?? service?.name ?? "";
+    }
+    if (matches("servicetype", "typeofservice")) {
+      return applicationMetadata?.service_type ?? service?.service_type_label ?? service?.service_type ?? "";
+    }
+    if (matches("categoryname", "servicecategory", "categoryofservice")) {
+      return applicationMetadata?.category_name ?? service?.category?.name ?? "";
+    }
+    if (matches("productname", "nameofproduct", "producttitle")) {
+      return selectedProduct?.name ?? "";
+    }
+    if (matches("providername", "serviceprovider", "nameofprovider")) {
+      return applicationMetadata?.provider_name ?? service?.provider?.name ?? "";
+    }
+    return null;
+  }, [applicationMetadata, service, selectedProduct]);
+
+  const systemFieldKeys = React.useMemo(() => formFields.flatMap((field, index) => {
+    const value = metadataForField(field, index);
+    if (value === null) return [];
+    const identity = [field.key, field.name, field.label]
+      .filter(Boolean)
+      .join("_")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_");
+    return [fieldKey(field, index), identity];
+  }), [formFields, metadataForField]);
+
+  React.useEffect(() => {
+    if (!service || !formFields.length) return;
+    setValues((previous) => {
+      const next = { ...previous };
+      formFields.forEach((field, index) => {
+        const value = metadataForField(field, index);
+        if (value !== null) next[fieldKey(field, index)] = value;
+      });
+      return next;
+    });
+  }, [service, formFields, metadataForField]);
+
   const stepValid = () => {
-    if (step === 0) return Boolean(serviceId);
+    if (step === 0) {
+      if (!serviceId || serviceDetail.loading) return false;
+      return products.length === 0 || Boolean(productId);
+    }
     if (step === 1) {
-      const required = formFields.filter((f) => f.required);
-      return required.every((field, index) => {
+      return formFields.every((field, index) => {
+        if (!field.required || metadataForField(field, index) !== null) return true;
         const key = fieldKey(field, index);
         const value = values[key];
         if (field.type === "file_upload") return Boolean(files[key]);
@@ -212,7 +286,7 @@ export default function NewApplicationPage() {
     const next: Record<string, string> = {};
     if (step === 1) {
       formFields.forEach((field, index) => {
-        if (!field.required) return;
+        if (!field.required || metadataForField(field, index) !== null) return;
         const key = fieldKey(field, index);
         const value = values[key];
         const missing =
@@ -659,6 +733,7 @@ export default function NewApplicationPage() {
                     files={files}
                     setFiles={setFiles}
                     errors={errors}
+                    readOnlyKeys={systemFieldKeys}
                   />
                 </div>
               ))}

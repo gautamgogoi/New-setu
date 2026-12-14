@@ -30,6 +30,7 @@ export function DynamicForm({
   files,
   setFiles,
   errors,
+  readOnlyKeys = [],
 }: {
   fields: FormField[];
   values: FormValues;
@@ -37,6 +38,7 @@ export function DynamicForm({
   files: FormFiles;
   setFiles: React.Dispatch<React.SetStateAction<FormFiles>>;
   errors?: Record<string, string>;
+  readOnlyKeys?: string[];
 }) {
   const setValue = (key: string, value: string | string[] | boolean) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -51,6 +53,22 @@ export function DynamicForm({
           field.type,
         );
         const inputId = `field-${key}`;
+        const fieldIdentity = [field.key, field.name, field.label]
+          .filter(Boolean)
+          .join("_")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_");
+
+        if (readOnlyKeys.includes(key) || readOnlyKeys.includes(fieldIdentity)) {
+          return (
+            <div key={key} className={`flex flex-col gap-2 ${wide ? "sm:col-span-2" : ""}`}>
+              <Label>{field.label}</Label>
+              <div className="flex min-h-11 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
+                {String(values[key] ?? "—")}
+              </div>
+            </div>
+          );
+        }
 
         return (
           <div key={key} className={`flex flex-col gap-2 ${wide ? "sm:col-span-2" : ""}`}>

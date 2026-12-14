@@ -92,6 +92,18 @@ return function () {
         Route::get('/dashboard', [DashboardController::class, 'index']);
         Route::get('/dashboard/charts', [DashboardController::class, 'charts']);
 
+        Route::get('/rm-workload', [\App\Http\Controllers\Api\RmWorkloadController::class, 'index']);
+        Route::post('/rm-workload/{rmId}/availability', [\App\Http\Controllers\Api\RmWorkloadController::class, 'availability'])->where('rmId', '[0-9]+');
+        Route::post('/rm-workload/balance', [\App\Http\Controllers\Api\RmWorkloadController::class, 'balance']);
+        Route::post('/applications/{applicationId}/transfer', [\App\Http\Controllers\Api\RmWorkloadController::class, 'transferOwnCase'])->where('applicationId', '[0-9]+');
+
+        Route::get('/documents-vault', [\App\Http\Controllers\Api\DocumentsVaultController::class, 'index']);
+        Route::get('/documents-vault/{applicationId}', [\App\Http\Controllers\Api\DocumentsVaultController::class, 'show'])->where('applicationId', '[0-9]+');
+        Route::post('/documents-vault/{applicationId}/generate-form', [\App\Http\Controllers\Api\DocumentsVaultController::class, 'generateForm'])->where('applicationId', '[0-9]+');
+        Route::post('/documents-vault/{applicationId}/requests', [\App\Http\Controllers\Api\DocumentsVaultController::class, 'requestDocument'])->where('applicationId', '[0-9]+');
+        Route::post('/documents-vault/{applicationId}/documents', [\App\Http\Controllers\Api\DocumentsVaultController::class, 'upload'])->where('applicationId', '[0-9]+');
+        Route::get('/documents-vault/{applicationId}/documents/{itemId}/download', [\App\Http\Controllers\Api\DocumentsVaultController::class, 'download'])->where(['applicationId' => '[0-9]+', 'itemId' => '[0-9]+']);
+
         Route::get('/applications', [ApplicationController::class, 'index']);
         Route::post('/applications', [ApplicationController::class, 'store']);
         Route::get('/applications/queue', [ApplicationController::class, 'queue']);
