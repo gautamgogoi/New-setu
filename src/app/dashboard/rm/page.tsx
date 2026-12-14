@@ -45,21 +45,38 @@ type QueuePayload =
 
 function normalizeQueue(payload: QueuePayload | null): Record<string, Application[]> {
   if (!payload) return {};
+
   if (Array.isArray(payload)) {
+    // Flat list response: group individual applications by their status.
     return payload.reduce<Record<string, Application[]>>((acc, app) => {
       const key = app.status ?? "NEW";
       acc[key] = [...(acc[key] ?? []), app];
       return acc;
     }, {});
   }
+
   if ("data" in payload && Array.isArray(payload.data)) {
     return normalizeQueue(payload.data);
   }
+
+  // The Laravel queue endpoint returns:
+  // { queue: [{ status, count, applications: [...] }] }.
+  const queue = (payload as { queue?: unknown }).queue;
+  if (Array.isArray(queue)) {
+    return queue.reduce<Record<string, Application[]>>((acc, item) => {
+      if (!item || typeof item !== "object") return acc;
+      const group = item as { status?: unknown; applications?: unknown };
+      if (typeof group.status === "string" && Array.isArray(group.applications)) {
+        acc[group.status] = group.applications as Application[];
+      }
+      return acc;
+    }, {});
+  }
+
+  // Also support an already-grouped object response for backwards compatibility.
   const grouped: Record<string, Application[]> = {};
   Object.entries(payload).forEach(([key, value]) => {
-    if (Array.isArray(value)) {
-      grouped[key] = value as Application[];
-    }
+    if (Array.isArray(value)) grouped[key] = value as Application[];
   });
   return grouped;
 }
