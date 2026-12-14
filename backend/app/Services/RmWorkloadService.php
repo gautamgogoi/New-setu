@@ -263,9 +263,18 @@ class RmWorkloadService
                 $currentOwnerId = $case->assigned_rm_id ? (int) $case->assigned_rm_id : null;
                 $transferredOwnerId = $transfer->to_rm_id ? (int) $transfer->to_rm_id : null;
 
+                // Any later audited transfer is evidence that an Admin or RM
+                // deliberately changed ownership after the leave transfer,
+                // even if the case was subsequently moved back to the same
+                // temporary owner.
+                $hasLaterTransfer = DB::table('application_assignment_transfers')
+                    ->where('application_id', $transfer->application_id)
+                    ->where('id', '>', $transfer->id)
+                    ->exists();
+
                 // Do not overwrite a later Admin/manual assignment made while
                 // the original RM was away.
-                if ($currentOwnerId !== $transferredOwnerId) {
+                if ($hasLaterTransfer || $currentOwnerId !== $transferredOwnerId) {
                     $skipped++;
                     continue;
                 }
