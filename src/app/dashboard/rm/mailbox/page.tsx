@@ -22,7 +22,7 @@ type MailItem = {
 };
 type Detail = { message: Record<string, unknown>; body: Record<string, unknown> };
 type FolderItem = { name?: string; path?: string; fullName?: string; delimiter?: string; [key: string]: unknown };
-type PageInfo = { current_page?: number; last_page?: number; total?: number; page?: number; pages?: number; };
+type PageInfo = { current_page?: number; last_page?: number; total?: number; page?: number; pages?: number; totalPages?: number; };
 type ComposeMode = "new" | "reply" | "replyAll" | "forward";
 
 const DEFAULT_FOLDERS = [
@@ -150,6 +150,42 @@ export default function RmMailboxPage() {
     finally { setSending(false); }
   }
 
+  async function toggleStar(event: React.MouseEvent, item: MailItem) {
+    event.stopPropagation();
+    const starred = Boolean(item.flags?.includes("\\\\Flagged"));
+    try {
+      await api("/mailbox/messages/" + encodeURIComponent(folder) + "/" + item.uid + "/flags", {
+        method: "PATCH",
+        body: starred ? {remove_flags:["\\\\Flagged"]} : {add_flags:["\\\\Flagged"]}
+      });
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to update starred status."); }
+  }
+
+  async function moveSelected(targetFolder: string) {
+    if (!selectedItem) return;
+    try {
+      await api("/mailbox/messages/" + encodeURIComponent(folder) + "/" + selectedItem.uid + "/move", {
+        method: "POST", body: {target_folder: targetFolder}
+      });
+      setSelected(null); setSelectedItem(null); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to move this message."); }
+  }
+
+  async function saveDraft() {
+    try {
+      await api("/mailbox/drafts", {
+        method: "POST",
+        body: {
+          ...(to.trim() ? {to:to.split(",").map(x => x.trim()).filter(Boolean)} : {}),
+          ...(cc.trim() ? {cc:cc.split(",").map(x => x.trim()).filter(Boolean)} : {}),
+          subject, text:body, ...(attachments.length ? {attachments} : {})
+        }
+      });
+      setComposeMode(null); setAttachments([]); setThreadRef(null); setFolder("INBOX.Drafts"); setPage(1);
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save draft."); }
+  }
+
   async function addFiles(files: FileList | null) {
     if (!files?.length) return;
     const current = [...attachments];
@@ -169,7 +205,7 @@ export default function RmMailboxPage() {
     return !q || [senderOf(m), m.subject ?? "", m.preview ?? "", m.snippet ?? ""].join(" ").toLowerCase().includes(q);
   });
   const currentPage = pageInfo.current_page ?? pageInfo.page ?? page;
-  const lastPage = pageInfo.last_page ?? pageInfo.pages ?? page;
+  const lastPage = pageInfo.last_page ?? pageInfo.totalPages ?? pageInfo.pages ?? page;
   const currentFolder = folderLabel(folder);
 
   return (
@@ -212,7 +248,7 @@ export default function RmMailboxPage() {
                 {filtered.map(item => {
                   const isRead = Boolean(item.isRead || item.seen || item.flags?.includes("\\Seen"));
                   return <button key={item.uid} onClick={() => void openMessage(item)} className={`group block w-full border-l-2 px-4 py-4 text-left transition-colors hover:bg-muted/50 ${selectedItem?.uid === item.uid ? "border-primary bg-primary/5" : "border-transparent"} ${isRead ? "bg-background" : "bg-muted/15"}`}>
-                    <div className="flex items-start gap-3"><div className={`mt-1 size-2 shrink-0 rounded-full ${isRead ? "bg-transparent" : "bg-primary"}`}/><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${isRead ? "font-medium" : "font-semibold"}`}>{senderOf(item)}</span><span className="shrink-0 text-[11px] text-muted-foreground">{item.date ? new Date(item.date).toLocaleDateString() : ""}</span></div><p className={`mt-1 truncate text-sm ${isRead ? "text-muted-foreground" : "font-semibold"}`}>{item.subject || "(No subject)"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{item.preview || item.snippet || "Open message to view its contents."}</p></div><Star className="mt-1 size-4 shrink-0 text-muted-foreground/40 opacity-0 transition group-hover:opacity-100"/></div>
+                    <div className="flex items-start gap-3"><div className={`mt-1 size-2 shrink-0 rounded-full ${isRead ? "bg-transparent" : "bg-primary"}`}/><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><span className={`truncate text-sm ${isRead ? "font-medium" : "font-semibold"}`}>{senderOf(item)}</span><span className="shrink-0 text-[11px] text-muted-foreground">{item.date ? new Date(item.date).toLocaleDateString() : ""}</span></div><p className={`mt-1 truncate text-sm ${isRead ? "text-muted-foreground" : "font-semibold"}`}>{item.subject || "(No subject)"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{item.preview || item.snippet || "Open message to view its contents."}</p></div><button type="button" onClick={event => void toggleStar(event, item)} aria-label={item.flags?.includes("\\\\Flagged") ? "Unstar message" : "Star message"} className="mt-0.5 rounded p-1 text-muted-foreground transition hover:bg-muted hover:text-amber-500"><Star className={`size-4 ${item.flags?.includes("\\\\Flagged") ? "fill-amber-400 text-amber-500" : "text-muted-foreground/50"}`}/></button></div>
                   </button>;
                 })}
               </div>}
@@ -225,12 +261,12 @@ export default function RmMailboxPage() {
               <div className="flex items-center justify-between border-b px-5 py-4"><div className="flex items-center gap-2"><div className="rounded-lg bg-primary/10 p-2 text-primary"><MailPlus className="size-4"/></div><div><h2 className="font-semibold">{composeMode === "new" ? "New message" : composeMode === "forward" ? "Forward message" : "Reply"}</h2><p className="text-xs text-muted-foreground">Sending from {profile?.email ?? "your account"}</p></div></div><Button type="button" variant="ghost" size="icon" onClick={() => setComposeMode(null)} aria-label="Close composer"><X className="size-4"/></Button></div>
               <div className="space-y-3 border-b p-5"><div className="flex items-center gap-2"><label className="w-12 text-xs font-medium text-muted-foreground">To</label><Input value={to} onChange={e => setTo(e.target.value)} placeholder="recipient@example.com" className="h-9 border-0 shadow-none focus-visible:ring-0" required/><button type="button" onClick={() => setShowCc(v => !v)} className="text-xs text-primary">Cc</button></div>{showCc ? <div className="flex items-center gap-2"><label className="w-12 text-xs font-medium text-muted-foreground">Cc</label><Input value={cc} onChange={e => setCc(e.target.value)} placeholder="copy@example.com" className="h-9 border-0 shadow-none focus-visible:ring-0"/></div> : null}<div className="flex items-center gap-2"><label className="w-12 text-xs font-medium text-muted-foreground">Subject</label><Input value={subject} onChange={e => setSubject(e.target.value)} placeholder="Add a subject" className="h-9 border-0 shadow-none focus-visible:ring-0" required maxLength={250}/></div></div>
               <div className="flex-1 space-y-4 p-5"><Textarea value={body} onChange={e => setBody(e.target.value)} placeholder="Write your message…" className="min-h-[300px] resize-y border-0 p-0 text-sm leading-7 shadow-none focus-visible:ring-0" required maxLength={30000}/><div className="space-y-2"><label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-muted"><Paperclip className="size-4"/>Attach files<input type="file" multiple className="sr-only" onChange={e => { void addFiles(e.target.files); e.currentTarget.value = ""; }}/></label><p className="text-[11px] text-muted-foreground">Up to 10 files, 10 MB each. Attachments are sent through Hostinger Mail API.</p>{attachments.map((file,index)=><div key={file.filename + index} className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-xs"><span className="truncate">{file.filename}</span><button type="button" className="ml-2 text-muted-foreground hover:text-destructive" onClick={() => setAttachments(items => items.filter((_,i) => i !== index))} aria-label={"Remove " + file.filename}><X className="size-3"/></button></div>)}</div></div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4"><div className="text-xs text-muted-foreground">{attachments.length} attachment(s) added</div><div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setComposeMode(null)}>Discard</Button><Button type="submit" disabled={sending || !to.trim() || !subject.trim() || !body.trim()}><Send className="mr-2 size-4"/>{sending ? "Sending…" : "Send email"}</Button></div></div>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4"><div className="text-xs text-muted-foreground">{attachments.length} attachment(s) added</div><div className="flex gap-2"><Button type="button" variant="outline" onClick={() => setComposeMode(null)}>Discard</Button><Button type="button" variant="outline" onClick={() => void saveDraft()}>Save draft</Button><Button type="submit" disabled={sending || !to.trim() || !subject.trim() || !body.trim()}><Send className="mr-2 size-4"/>{sending ? "Sending…" : "Send email"}</Button></div></div>
             </form> : selected && selectedItem ? <div className="flex h-full min-h-[620px] flex-col">
               <div className="flex items-center justify-between border-b px-4 py-3"><div className="flex items-center gap-1"><Button variant="ghost" size="icon" className="lg:hidden" onClick={() => {setSelected(null);setSelectedItem(null);}} aria-label="Back to message list"><ArrowLeft className="size-4"/></Button><span className="text-sm font-medium">Message</span></div><Button variant="ghost" size="icon" onClick={() => void load()} aria-label="Refresh"><RefreshCw className="size-4"/></Button></div>
               <div className="border-b p-5"><h2 className="break-words text-xl font-semibold tracking-tight">{String(selected.message.subject ?? selectedItem.subject ?? "(No subject)")}</h2><div className="mt-4 flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-all text-sm font-medium">{senderOf(selectedItem)}</p><p className="mt-1 break-all text-xs text-muted-foreground">To: {addressOf(selected.message.to) || profile?.email}</p></div><span className="text-xs text-muted-foreground">{selectedItem.date ? new Date(selectedItem.date).toLocaleString() : ""}</span></div></div>
               <div className="flex-1 overflow-auto p-5"><div className="whitespace-pre-wrap break-words text-sm leading-7">{String(selected.body.text ?? selected.body.plain ?? selected.body.html ?? "Message body is not available in plain text.")}</div></div>
-              <div className="flex flex-wrap gap-2 border-t p-4"><Button onClick={() => startCompose("reply", selected, selectedItem)}><ArrowLeft className="mr-2 size-4"/>Reply</Button><Button variant="outline" onClick={() => startCompose("replyAll", selected, selectedItem)}>Reply all</Button><Button variant="outline" onClick={() => startCompose("forward", selected, selectedItem)}><ArrowRight className="mr-2 size-4"/>Forward</Button></div>
+              <div className="flex flex-wrap gap-2 border-t p-4"><Button onClick={() => startCompose("reply", selected, selectedItem)}><ArrowLeft className="mr-2 size-4"/>Reply</Button><Button variant="outline" onClick={() => startCompose("replyAll", selected, selectedItem)}>Reply all</Button><Button variant="outline" onClick={() => startCompose("forward", selected, selectedItem)}><ArrowRight className="mr-2 size-4"/>Forward</Button><div className="ml-auto flex gap-1"><Button size="icon" variant="ghost" aria-label="Archive" onClick={() => void moveSelected("INBOX.Archive")}><Archive className="size-4"/></Button><Button size="icon" variant="ghost" aria-label="Mark as spam" onClick={() => void moveSelected("INBOX.Spam")}><ShieldAlert className="size-4"/></Button><Button size="icon" variant="ghost" aria-label="Move to trash" onClick={() => void moveSelected("INBOX.Trash")}><Trash2 className="size-4"/></Button></div></div>
             </div> : <div className="flex min-h-[620px] flex-1 flex-col items-center justify-center p-8 text-center"><div className="mb-4 rounded-2xl bg-muted p-5"><Mail className="size-8 text-muted-foreground"/></div><h3 className="font-semibold">Your messages, in one place</h3><p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">Select an email to read it, or compose a new message to contact your team.</p><Button className="mt-5" onClick={() => startCompose("new")}><MailPlus className="mr-2 size-4"/>Compose email</Button></div>}
             {opening ? <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/70 text-sm">Opening message…</div> : null}
           </section>
