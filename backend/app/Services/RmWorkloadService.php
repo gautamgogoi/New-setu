@@ -149,6 +149,115 @@ class RmWorkloadService
         });
     }
 
+    /**
+     * Restore only the still-open applications moved by the most recent leave
+     * batch for this RM. A case deliberately reassigned after the leave transfer
+     * is left with its newer owner. Application IDs never change, so all case
+     * documents, notes, messages, payments and timeline records remain intact.
+     */
+    public function restoreCasesAfterLeave(RelationshipManager $source, ?int $actorId, string $reason): array
+    {
+        return DB::transaction(function () use ($source, $actorId, $reason) {
+            $source = RelationshipManager::whereKey($source->id)->lockForUpdate()->firstOrFail();
+            $wasOnLeave = $source->availability_status === 'on_leave';
+
+            $source->forceFill([
+                'availability_status' => 'available',
+                'availability_note' => $reason,
+            ])->save();
+
+            if (! $wasOnLeave) {
+                $source->forceFill([
+                    'leave_starts_at' => null,
+                    'leave_ends_at' => null,
+                    'backup_rm_id' => null,
+                ])->save();
+
+                return ['restored' => 0, 'skipped' => 0, 'batch_id' => null, 'distribution' => []];
+            }
+
+            $leaveBatch = DB::table('application_assignment_transfers')
+                ->where('from_rm_id', $source->id)
+                ->where('transfer_type', 'leave_transfer')
+                ->whereNotNull('batch_id')
+                ->orderByDesc('created_at')
+                ->value('batch_id');
+
+            if (! $leaveBatch) {
+                $source->forceFill([
+                    'leave_starts_at' => null,
+                    'leave_ends_at' => null,
+                    'backup_rm_id' => null,
+                ])->save();
+
+                return ['restored' => 0, 'skipped' => 0, 'batch_id' => null, 'distribution' => []];
+            }
+
+            $transfers = DB::table('application_assignment_transfers')
+                ->where('batch_id', $leaveBatch)
+                ->where('from_rm_id', $source->id)
+                ->where('transfer_type', 'leave_transfer')
+                ->orderBy('id')
+                ->get();
+
+            $returnBatch = (string) Str::uuid();
+            $restored = 0;
+            $skipped = 0;
+
+            foreach ($transfers as $transfer) {
+                $case = Application::whereKey($transfer->application_id)
+                    ->whereNotIn('status', self::CLOSED_STATUSES)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $case) {
+                    // Closed leads remain closed and are never restored.
+                    $skipped++;
+                    continue;
+                }
+
+                $currentOwnerId = $case->assigned_rm_id ? (int) $case->assigned_rm_id : null;
+                $transferredOwnerId = $transfer->to_rm_id ? (int) $transfer->to_rm_id : null;
+
+                // Do not overwrite a later Admin/manual assignment made while
+                // the original RM was away.
+                if ($currentOwnerId !== $transferredOwnerId) {
+                    $skipped++;
+                    continue;
+                }
+
+                if ($currentOwnerId === (int) $source->id) {
+                    $skipped++;
+                    continue;
+                }
+
+                $this->transferCase(
+                    $case,
+                    $source,
+                    $actorId,
+                    $reason,
+                    'leave_return',
+                    $returnBatch
+                );
+                $restored++;
+            }
+
+            $source->forceFill([
+                'leave_starts_at' => null,
+                'leave_ends_at' => null,
+                'backup_rm_id' => null,
+            ])->save();
+
+            return [
+                'restored' => $restored,
+                'skipped' => $skipped,
+                'batch_id' => $returnBatch,
+                'source_leave_batch_id' => $leaveBatch,
+                'distribution' => $restored ? [(string) $source->id => $restored] : [],
+            ];
+        });
+    }
+
     public function bulkBalance(?int $sourceRmId, array $targetRmIds, ?int $actorId, string $reason): array
     {
         return DB::transaction(function () use ($sourceRmId, $targetRmIds, $actorId, $reason) {
