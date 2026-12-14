@@ -141,7 +141,11 @@ export default function RmMailboxPage() {
         body: {
           to: to.split(",").map(x => x.trim()).filter(Boolean),
           ...(cc.trim() ? {cc: cc.split(",").map(x => x.trim()).filter(Boolean)} : {}),
-          subject, text: body
+          subject, text: body,
+          ...(attachments.length ? {attachments} : {}),
+          ...(threadRef && composeMode === "reply" ? {inReplyTo: threadRef} : {}),
+          ...(threadRef && composeMode === "replyAll" ? {inReplyTo: threadRef} : {}),
+          ...(threadRef && composeMode === "forward" ? {forwardOf: threadRef} : {})
         }
       });
       setComposeMode(null); setTo(""); setCc(""); setSubject(""); setBody(""); setAttachments([]); setThreadRef(null);
