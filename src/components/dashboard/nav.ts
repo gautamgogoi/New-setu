@@ -69,7 +69,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "SEO Management", href: "/dashboard/admin/seo", icon: Search, permission: "seo.view" },
   { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
   { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
-  { label: "Mail Settings", href: "/dashboard/admin/mail-settings", icon: Settings },
+  { label: "Mail Settings", href: "/dashboard/admin/mail-settings", icon: Settings, permission: "mailboxes.manage" },
   { label: "Settings", href: "/dashboard/admin/settings", icon: Settings },
 ];
 
