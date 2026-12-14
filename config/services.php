@@ -28,6 +28,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'hostinger_mail' => [
+        'base_url' => env('HOSTINGER_MAIL_API_URL', 'https://api.mail.hostinger.com'),
+        'api_token' => env('HOSTINGER_MAIL_API_TOKEN') ?: (is_file(__DIR__.'/hostinger_mail_secret.php') ? require __DIR__.'/hostinger_mail_secret.php' : null),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

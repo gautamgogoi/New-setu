@@ -76,6 +76,11 @@ return Application::configure(basePath: dirname(__DIR__))
                     $routes();
                 });
 
+            // Register authenticated Hostinger mailbox and administrator mapping endpoints.
+            $mailboxRoutes = require base_path('routes/api_mailbox.php');
+
+            $mailboxRoutes();
+
             $crmRoutes = require base_path('routes/api_crm.php');
 
             $crmRoutes();
