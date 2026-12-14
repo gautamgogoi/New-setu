@@ -67,22 +67,32 @@ class RmWorkloadController
             ]);
         }
 
-        $rm->forceFill([
-            'leave_starts_at' => $data['leave_starts_at'] ?? now(),
-            'leave_ends_at' => $data['leave_ends_at'] ?? null,
-            'backup_rm_id' => $backup?->id,
-            'availability_note' => $data['note'] ?? null,
-        ])->save();
+        if (
+            $rm->availability_status === 'on_leave'
+            && $data['availability_status'] === 'unavailable'
+        ) {
+            return response()->json([
+                'message' => 'Complete the leave-return workflow before changing this RM from on leave to unavailable.',
+            ], 422);
+        }
 
         $result = $this->workload->markUnavailableAndTransfer(
             $rm,
             $backup,
             $request->user()->id,
-            $data['note'] ?? 'RM marked '.$data['availability_status'].'. Active cases transferred.'
+            $data['note'] ?? 'RM marked '.$data['availability_status'].'. Active cases transferred.',
+            $data['availability_status'],
+            $data['leave_starts_at'] ?? null,
+            $data['leave_ends_at'] ?? null,
+            $backup?->id
         );
-        $rm->forceFill(['availability_status' => $data['availability_status']])->save();
 
-        return response()->json(['message' => 'RM availability updated and active cases transferred.', ...$result]);
+        return response()->json([
+            'message' => $data['availability_status'] === 'on_leave'
+                ? 'RM marked on leave. Ongoing cases transferred safely.'
+                : 'RM marked unavailable. Ongoing cases transferred safely.',
+            ...$result,
+        ]);
     }
 
     public function balance(Request $request): JsonResponse
