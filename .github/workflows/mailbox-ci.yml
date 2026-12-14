@@ -1,0 +1,27 @@
+name: Mailbox redesign checks
+
+on:
+  pull_request:
+    branches:
+      - feature/offline-lead-verification-ui
+    paths:
+      - "src/app/dashboard/rm/mailbox/**"
+      - "backend/app/Http/Controllers/Api/MailboxController.php"
+      - "backend/app/Services/HostingerMailService.php"
+      - "backend/routes/api_mailbox.php"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/mailbox-ci.yml"
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
