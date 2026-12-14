@@ -38,7 +38,7 @@ export default function MailSettingsPage() {
     setLoading(true);setError(null);
     try {
       const [settings,eligible,linked,logs] = await Promise.all([
-        isSuperAdmin ? api<{data:{configured:boolean;base_url:string;token_hint?:string}}>("/admin/mailboxes/settings") : Promise.resolve({data:{configured:false,base_url:"https://api.mail.hostinger.com"}}),
+        isSuperAdmin ? api<{data:{configured:boolean;base_url:string;token_hint?:string}}>("/admin/mailboxes/settings") : Promise.resolve({data:{configured:false,base_url:"https://api.mail.hostinger.com",token_hint:""}}),
         api<{data:EligibleUser[]}>("/admin/mailboxes/eligible-users"),
         api<{data:MailboxMapping[]}>("/admin/mailboxes/mappings"),
         api<{data:AuditEntry[]}>("/admin/mailboxes/audit?per_page=30")
