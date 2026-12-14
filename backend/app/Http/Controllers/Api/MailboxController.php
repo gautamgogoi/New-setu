@@ -23,11 +23,35 @@ class MailboxController extends Controller {
   $m=$this->mapping($r);return $this->proxy(function()use($m,$folder,$uid,$r){$out=$this->mail->message($m->mailbox_resource_id,$folder,$uid);$this->audit($r,'message.read',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
  }
  public function send(Request $r): JsonResponse {
-  $m=$this->mapping($r);$d=$r->validate(['to'=>['required','array','min:1','max:10'],'to.*'=>['required','email','max:254'],'cc'=>['nullable','array','max:10'],'cc.*'=>['email','max:254'],'subject'=>['required','string','max:250'],'text'=>['required','string','max:30000']]);
-  return $this->proxy(function()use($m,$d,$r){$p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject']),'text'=>$d['text']];if(!empty($d['cc']))$p['cc']=array_values(array_unique($d['cc']));$this->mail->send($m->mailbox_resource_id,$p);$this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject']]);return response()->json(['message'=>'Hostinger accepted the email for delivery.'],202);});
+  $m=$this->mapping($r);$d=$r->validate(['to'=>['required','array','min:1','max:10'],'to.*'=>['required','email','max:254'],'cc'=>['nullable','array','max:10'],'cc.*'=>['email','max:254'],'bcc'=>['nullable','array','max:10'],'bcc.*'=>['email','max:254'],'subject'=>['required','string','max:250'],'text'=>['nullable','string','max:30000'],'html'=>['nullable','string','max:1000000'],'attachments'=>['nullable','array','max:10'],'attachments.*.filename'=>['required_with:attachments','string','max:255'],'attachments.*.content'=>['required_with:attachments','string','max:40000000'],'attachments.*.contentType'=>['nullable','string','max:150'],'attachments.*.encoding'=>['nullable','in:base64'],'inReplyTo'=>['nullable','array:uid,folder'],'inReplyTo.uid'=>['required_with:inReplyTo','integer','min:1'],'inReplyTo.folder'=>['required_with:inReplyTo','string','max:120'],'forwardOf'=>['nullable','array:uid,folder'],'forwardOf.uid'=>['required_with:forwardOf','integer','min:1'],'forwardOf.folder'=>['required_with:forwardOf','string','max:120']]);
+  return $this->proxy(function()use($m,$d,$r){$p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject'])];foreach(['text','html','cc','bcc','attachments','inReplyTo','forwardOf'] as $key)if(array_key_exists($key,$d) && $d[$key]!==null)$p[$key]=$d[$key];if(!empty($p['cc']))$p['cc']=array_values(array_unique($p['cc']));if(!empty($p['bcc']))$p['bcc']=array_values(array_unique($p['bcc']));$this->mail->send($m->mailbox_resource_id,$p);$this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject']]);return response()->json(['message'=>'Hostinger accepted the email for delivery.'],202);});
  }
  public function markRead(Request $r,string $folder,int $uid): JsonResponse {
   $m=$this->mapping($r);return $this->proxy(function()use($m,$folder,$uid,$r){$out=$this->mail->markRead($m->mailbox_resource_id,$folder,$uid);$this->audit($r,'message.mark_read',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
+ }
+ public function searchMessages(Request $r): JsonResponse {
+  $m=$this->mapping($r);$d=$r->validate(['folder'=>['nullable','string','max:120'],'page'=>['nullable','integer','min:1'],'per_page'=>['nullable','integer','min:1','max:100'],'text'=>['nullable','string','max:1024'],'subject'=>['nullable','string','max:1024'],'from'=>['nullable','string','max:320'],'to'=>['nullable','string','max:320'],'since'=>['nullable','date_format:Y-m-d'],'before'=>['nullable','date_format:Y-m-d'],'flags'=>['nullable','array','max:10'],'flags.*'=>['string','max:255']]);
+  return $this->proxy(function()use($m,$d,$r){$folder=$d['folder']??'INBOX';$criteria=array_intersect_key($d,array_flip(['text','subject','from','to','since','before','flags']));$out=$this->mail->searchMessages($m->mailbox_resource_id,$folder,$criteria,(int)($d['page']??1),(int)($d['per_page']??25));$this->audit($r,'messages.search',$m->email_address,['folder'=>$folder]);return response()->json($out);});
+ }
+ public function moveMessage(Request $r,string $folder,int $uid): JsonResponse {
+  $m=$this->mapping($r);$d=$r->validate(['target_folder'=>['required','string','max:100']]);
+  return $this->proxy(function()use($m,$d,$folder,$uid,$r){$this->mail->moveMessage($m->mailbox_resource_id,$folder,$uid,$d['target_folder']);$this->audit($r,'message.moved',$m->email_address,['folder'=>$folder,'uid'=>$uid,'target'=>$d['target_folder']]);return response()->json(['message'=>'Message moved.']);});
+ }
+ public function updateFlags(Request $r,string $folder,int $uid): JsonResponse {
+  $m=$this->mapping($r);$d=$r->validate(['add_flags'=>['nullable','array','max:10'],'add_flags.*'=>['string','max:255'],'remove_flags'=>['nullable','array','max:10'],'remove_flags.*'=>['string','max:255']]);
+  if(empty($d['add_flags']) && empty($d['remove_flags']))throw ValidationException::withMessages(['add_flags'=>'Select at least one flag change.']);
+  return $this->proxy(function()use($m,$d,$folder,$uid,$r){$out=$this->mail->updateFlags($m->mailbox_resource_id,$folder,$uid,$d['add_flags']??[],$d['remove_flags']??[]);$this->audit($r,'message.flags_updated',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
+ }
+ public function createDraft(Request $r): JsonResponse {
+  $m=$this->mapping($r);$d=$r->validate(['to'=>['nullable','array','max:10'],'to.*'=>['email','max:254'],'cc'=>['nullable','array','max:10'],'cc.*'=>['email','max:254'],'bcc'=>['nullable','array','max:10'],'bcc.*'=>['email','max:254'],'subject'=>['nullable','string','max:998'],'text'=>['nullable','string','max:1000000'],'html'=>['nullable','string','max:1000000'],'attachments'=>['nullable','array','max:10'],'attachments.*.filename'=>['required_with:attachments','string','max:255'],'attachments.*.content'=>['required_with:attachments','string','max:40000000']]);
+  return $this->proxy(function()use($m,$d,$r){$p=array_filter($d,fn($v)=>$v!==null);$p['displayName']=$r->user()->name;$out=$this->mail->createDraft($m->mailbox_resource_id,$p);$this->audit($r,'draft.created',$m->email_address,[]);return response()->json(['data'=>$out],201);});
+ }
+ public function quota(Request $r): JsonResponse {
+  $m=$this->mapping($r);return $this->proxy(fn()=>response()->json(['data'=>$this->mail->quota($m->mailbox_resource_id)]));
+ }
+ public function createFolder(Request $r): JsonResponse {
+  $m=$this->mapping($r);$d=$r->validate(['name'=>['required','string','min:1','max:100']]);
+  return $this->proxy(function()use($m,$d,$r){$out=$this->mail->createFolder($m->mailbox_resource_id,trim($d['name']));$this->audit($r,'folder.created',$m->email_address,['name'=>$d['name']]);return response()->json(['data'=>$out],201);});
  }
  public function eligibleUsers(Request $r): JsonResponse {
   $this->admin($r);$users=User::where('email','like','%@setuserve.com')->whereIn('status',['active','approved'])->orderBy('name')->get(['id','name','email']);return response()->json(['data'=>$users]);
