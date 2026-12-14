@@ -68,6 +68,11 @@ return Application::configure(basePath: dirname(__DIR__))
                     $routes();
                 });
 
+            // Authenticated employee mailboxes and Super Admin provider settings.
+            $mailboxRoutes = require base_path('routes/api_mailbox.php');
+
+            $mailboxRoutes();
+
             $crmRoutes = require base_path('routes/api_crm.php');
 
             $crmRoutes();
