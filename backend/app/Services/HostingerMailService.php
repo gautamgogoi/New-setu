@@ -53,7 +53,7 @@ class HostingerMailService
         $p = '/folders/' . rawurlencode($folder) . '/messages/' . $uid;
         $message = $this->request()->get($this->path($id, $p))->throw()->json('data', []);
         $body = $this->request()->get($this->path($id, $p . '/text'))->throw()->json('data', []);
-        return ['message' => $message, 'body' => $body];
+        return ['message' => $message, 'body' => $body['data'] ?? $body];
     }
 
     public function send(string $id, array $payload): void
