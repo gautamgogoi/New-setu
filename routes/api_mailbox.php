@@ -1,7 +1,7 @@
 <?php
 
-use App\\Http\\Controllers\\Api\\MailboxController;
-use Illuminate\\Support\\Facades\\Route;
+use App\Http\Controllers\Api\MailboxController;
+use Illuminate\Support\Facades\Route;
 
 return function () {
     // This route file is loaded outside the other API route groups.
