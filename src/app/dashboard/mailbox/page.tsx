@@ -17,7 +17,7 @@ type MailFolder = { name?: string; path?: string; specialUse?: string | null; me
 type MailMessage = { uid?: number; id?: number; subject?: string; from?: unknown; to?: unknown; cc?: unknown; date?: string; unseen?: boolean; seen?: boolean; flags?: string[]; snippet?: string; preview?: string; [key: string]: unknown };
 type MessageResponse = { data?: MailMessage[] };
 type DetailResponse = { data?: { message?: MailMessage; body?: { text?: string; html?: string; [key: string]: unknown } } };
-type ReplyRef = { kind: "reply" | "forward"; uid: number; folder: string };
+type ReplyRef = { kind: "reply" | "forward"; uid: number; folder: string };\ntype MailboxMapping = {user_id:number;email_address:string;name:string;is_active:boolean};
 
 const fallbackFolders = [{key:"INBOX",label:"Inbox"},{key:"INBOX.Sent",label:"Sent"},{key:"INBOX.Drafts",label:"Drafts"},{key:"INBOX.Spam",label:"Spam"},{key:"INBOX.Trash",label:"Trash"}];
 const addressText = (value: unknown): string => {
@@ -45,9 +45,9 @@ const fileAsBase64 = (file: File) => new Promise<string>((resolve,reject) => {
 });
 
 export default function MailboxPage() {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();\n  const isSuperAdmin = hasRole("super_admin");
   const [folder,setFolder] = React.useState("INBOX");
-  const [folders,setFolders] = React.useState<MailFolder[]>([]);
+  const [folders,setFolders] = React.useState<MailFolder[]>([]);\n  const [availableMailboxes,setAvailableMailboxes] = React.useState<MailboxMapping[]>([]);\n  const [mailboxUserId,setMailboxUserId] = React.useState("");
   const [messages,setMessages] = React.useState<MailMessage[]>([]);
   const [selected,setSelected] = React.useState<MailMessage|null>(null);
   const [detail,setDetail] = React.useState<DetailResponse["data"]|null>(null);
@@ -68,7 +68,7 @@ export default function MailboxPage() {
 
   const loadFolders = React.useCallback(async() => {
     try {
-      const r = await api<{data?:MailFolder[]}>("/mailbox/folders");
+      const r = await api<{data?:MailFolder[]}>("/mailbox/folders"+mailboxQuery);
       setFolders(r.data ?? []);
     } catch { setFolders([]); }
   },[]);
@@ -76,7 +76,7 @@ export default function MailboxPage() {
   const loadMessages = React.useCallback(async(target:string) => {
     setLoading(true); setError(null); setSelected(null); setDetail(null);
     try {
-      const r = await api<MessageResponse>("/mailbox/messages?folder="+encodeURIComponent(target)+"&page=1&per_page=50");
+      const r = await api<MessageResponse>("/mailbox/messages?folder="+encodeURIComponent(target)+"&page=1&per_page=50"+(mailboxQuery?"&"+mailboxQuery.slice(1):""));
       setMessages(r.data ?? []);
     } catch(e) {
       setMessages([]);
@@ -91,10 +91,10 @@ export default function MailboxPage() {
     setSelected(message); setMobileList(false); setDetailLoading(true); setDetail(null);
     const uid = uidOf(message);
     try {
-      const r = await api<DetailResponse>("/mailbox/messages/"+encodeURIComponent(folder)+"/"+uid);
+      const r = await api<DetailResponse>("/mailbox/messages/"+encodeURIComponent(folder)+"/"+uid+mailboxQuery);
       setDetail(r.data ?? null);
       if(!isSeen(message)) {
-        await api("/mailbox/messages/"+encodeURIComponent(folder)+"/"+uid+"/read",{method:"POST",body:{}});
+        await api("/mailbox/messages/"+encodeURIComponent(folder)+"/"+uid+"/read"+mailboxQuery,{method:"POST",body:{}});
         setMessages(prev=>prev.map(m=>uidOf(m)===uid?{...m,unseen:false,seen:true}:m));
       }
     } catch(e) { toast.error(e instanceof Error?e.message:"Could not open this message"); }
@@ -123,7 +123,7 @@ export default function MailboxPage() {
     setSending(true);
     try {
       const encoded = await Promise.all(attachments.map(async file=>({filename:file.name,content:await fileAsBase64(file),contentType:file.type||"application/octet-stream",encoding:"base64"})));
-      const payload:Record<string,unknown> = {to:recipients,cc:cc.split(/[;,]/).map(x=>x.trim()).filter(Boolean),subject,text:body,attachments:encoded};
+      const payload:Record<string,unknown> = {to:recipients,cc:cc.split(/[;,]/).map(x=>x.trim()).filter(Boolean),subject,text:body,attachments:encoded};\n      if(isSuperAdmin && mailboxUserId) payload.mailbox_user_id=Number(mailboxUserId);
       if(replyRef) payload[replyRef.kind==="reply"?"inReplyTo":"forwardOf"] = {uid:replyRef.uid,folder:replyRef.folder};
       await api("/mailbox/messages",{method:"POST",body:payload});
       toast.success("Message accepted for delivery");
@@ -138,10 +138,10 @@ export default function MailboxPage() {
     : fallbackFolders;
   const visible = messages.filter(m=>[m.subject,addressText(m.from),m.snippet].join(" ").toLowerCase().includes(query.toLowerCase()));
   const messageBody = String(detail?.body?.text ?? detail?.body?.html ?? selected?.snippet ?? "No message body was returned by the provider.");
-  const email = user?.email ?? "";
+  const email = user?.email ?? "";\n  const activeMailbox = availableMailboxes.find(m=>String(m.user_id)===mailboxUserId);\n  const activeEmail = activeMailbox?.email_address ?? email;
 
   return <div className={cn("space-y-4",dark&&"dark")}>
-    <PageHeader title="Official Mailbox" description={email+" · Your private SetuServe business email"} actions={<div className="flex gap-2"><Button variant="outline" size="icon" onClick={()=>setDark(v=>!v)} aria-label="Toggle theme">{dark?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button><Button variant="outline" size="icon" onClick={()=>{void loadFolders();void loadMessages(folder);}} aria-label="Refresh"><RefreshCw className="size-4"/></Button><Button onClick={()=>{setReplyRef(null);setAttachments([]);setCompose(true);}}><PenSquare className="mr-2 size-4"/>Compose</Button></div>}/>
+    <PageHeader title="Official Mailbox" description={activeEmail+" · "+(isSuperAdmin && activeMailbox ? "Super Admin mailbox access" : "Your private SetuServe business email")} actions={<div className="flex gap-2"><Button variant="outline" size="icon" onClick={()=>setDark(v=>!v)} aria-label="Toggle theme">{dark?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button><Button variant="outline" size="icon" onClick={()=>{void loadFolders();void loadMessages(folder);}} aria-label="Refresh"><RefreshCw className="size-4"/></Button><Button onClick={()=>{setReplyRef(null);setAttachments([]);setCompose(true);}}><PenSquare className="mr-2 size-4"/>Compose</Button></div>}/>
     {error?<ErrorBanner message={error} onRetry={()=>void loadMessages(folder)}/>:null}
     <Card className={cn("overflow-hidden border shadow-sm",dark&&"bg-slate-950 text-slate-100")}>
       <div className="grid min-h-[650px] grid-cols-1 md:grid-cols-[205px_minmax(280px,350px)_minmax(0,1fr)]">
