@@ -215,6 +215,75 @@ export const RETAIL_PARTNER_NAV: NavItem[] = [
 ];
 
 /**
+ * Retail partner navigation is intentionally grouped into a small number of
+ * clear main menus. Keep RETAIL_PARTNER_NAV flat for route titles and mobile
+ * shortcuts; these groups only control the desktop and drawer presentation.
+ */
+export const RETAIL_PARTNER_NAV_GROUPS: NavGroup[] = [
+  {
+    title: "Workspace",
+    items: RETAIL_PARTNER_NAV.filter((item) => item.label === "Dashboard"),
+  },
+  {
+    title: "Services & Applications",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      ["Service Marketplace", "New Application", "My Applications", "Draft Applications"].includes(item.label),
+    ),
+  },
+  {
+    title: "Customers & Documents",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      ["Customer Management", "Document Centre"].includes(item.label),
+    ),
+  },
+  {
+    title: "Referrals & Leads",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      ["Referral Services", "Referral Tracking", "Offline Lead Tracking"].includes(item.label),
+    ),
+  },
+  {
+    title: "Wallet & Earnings",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      [
+        "Main Wallet",
+        "Add Money",
+        "Wallet Transactions",
+        "Commission & Earnings",
+        "Commission Wallet",
+        "Payout Requests",
+        "Service Charge Statements",
+        "Commission Statements",
+      ].includes(item.label),
+    ),
+  },
+  {
+    title: "Team & Support",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      [
+        "Assigned Field Agent",
+        "Relationship Manager",
+        "Notifications",
+        "Support & Help",
+        "Reports & Downloads",
+      ].includes(item.label),
+    ),
+  },
+  {
+    title: "Profile & Settings",
+    items: RETAIL_PARTNER_NAV.filter((item) =>
+      [
+        "My Centre Profile",
+        "KYC & Bank Details",
+        "Agreement & Terms",
+        "My Account",
+        "Change Password",
+      ].includes(item.label),
+    ),
+  },
+];
+
+/**
  * The partner quick navigation shown at the bottom of the screen on mobile.
  * `__more__` opens the full menu drawer instead of navigating.
  */
