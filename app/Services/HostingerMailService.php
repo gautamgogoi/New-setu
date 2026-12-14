@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use Illuminate\\Support\\Facades\\Crypt;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Http;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class HostingerMailService
@@ -65,7 +65,7 @@ class HostingerMailService
     {
         return $this->request()->patch(
             $this->path($id, '/folders/' . rawurlencode($folder) . '/messages/' . $uid),
-            ['addFlags' => ['\\\\Seen']]
+            ['addFlags' => ['\\Seen']]
         )->throw()->json('data', []);
     }
 }
