@@ -44,6 +44,25 @@ class MailboxController extends Controller {
  public function adminAudit(Request $r): JsonResponse {
   $this->admin($r);$p=DB::table('mailbox_audit_logs')->orderByDesc('id')->paginate(min($r->integer('per_page',30),100));return response()->json(['data'=>$p->items(),'meta'=>['current_page'=>$p->currentPage(),'last_page'=>$p->lastPage(),'total'=>$p->total()]]);
  }
+ public function mailSettings(Request $r): JsonResponse {
+  $this->superAdmin($r);
+  $row=DB::table('mail_provider_settings')->where('provider','hostinger')->first();
+  return response()->json(['data'=>['provider'=>'Hostinger Mail API','configured'=>(bool)($row && $row->encrypted_token),'base_url'=>$row->base_url??'https://api.mail.hostinger.com','token_hint'=>$row && $row->token_hint ? $row->token_hint : null,'updated_at'=>$row->updated_at??null]]);
+ }
+ public function updateMailSettings(Request $r): JsonResponse {
+  $this->superAdmin($r);
+  $d=$r->validate(['api_token'=>['required','string','min:20','max:5000'],'base_url'=>['nullable','url','starts_with:https://','max:255']]);
+  $token=trim($d['api_token']);
+  if(preg_match('/\\s/',$token)) throw ValidationException::withMessages(['api_token'=>'The API token must not contain whitespace.']);
+  $base=rtrim($d['base_url']??'https://api.mail.hostinger.com','/');
+  DB::table('mail_provider_settings')->updateOrInsert(['provider'=>'hostinger'],['encrypted_token'=>\\Illuminate\\Support\\Facades\\Crypt::encryptString($token),'token_hint'=>substr($token,0,4).'••••'.substr($token,-4),'base_url'=>$base,'updated_by'=>$r->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+  $this->audit($r,'mail_provider.credentials_updated','system@setuserve.com',['provider'=>'hostinger']);
+  return response()->json(['message'=>'Hostinger Mail API credentials saved securely. The token is encrypted and cannot be retrieved from this screen.']);
+ }
+ private function superAdmin(Request $r): void {
+  $u=$r->user();
+  abort_unless($u && strtolower((string)$u->email)==='gautam@setuserve.com' && $u->hasRole('super_admin'),403,'Only the designated Super Admin can manage mail provider credentials.');
+ }
  private function mapping(Request $r): object {
   $m=DB::table('user_mailboxes')->where('user_id',$r->user()->id)->where('is_active',true)->first();
   abort_unless($m && strcasecmp($m->email_address,(string)$r->user()->email)===0,404,'Your official mailbox is not linked. Contact an administrator.');return $m;
