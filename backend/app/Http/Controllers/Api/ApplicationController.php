@@ -17,6 +17,7 @@ use App\Models\ApplicationStatus;
 use App\Models\StatusTransition;
 use App\Services\CommissionService;
 use App\Services\DocumentsVaultService;
+use App\Services\RmWorkloadService;
 use App\Services\Communication\ApplicationCommunicationService;
 use App\Services\WalletService;
 use App\Support\AuditLogger;
@@ -35,6 +36,7 @@ class ApplicationController
         private readonly CommissionService $commissionService,
         private readonly ApplicationCommunicationService $communicationService,
         private readonly DocumentsVaultService $documentsVault,
+        private readonly RmWorkloadService $rmWorkload,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -340,6 +342,8 @@ class ApplicationController
                 'communication_notes' => $data['communication_notes'] ?? null,
             ]);
 
+            $this->rmWorkload->assignNewCase($application, $request->user()->id);
+
             $formFields = $formVersion
                 ? \App\Models\FormField::whereIn('form_section_id', \App\Models\FormSection::where('form_version_id', $formVersion->id)->pluck('id'))
                     ->get()->keyBy('name')
@@ -510,53 +514,22 @@ class ApplicationController
     public function assign(Request $request, int $id): JsonResponse
     {
         $this->authorize($request, 'applications.assign');
-
         $data = $request->validate([
             'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
-            'relationship_manager_id' => ['nullable', 'integer'],
+            'relationship_manager_id' => ['nullable', 'integer', 'exists:relationship_managers,id'],
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
-
-        $assignedTo = $data['assigned_to'] ?? $data['relationship_manager_id'] ?? null;
-
-        if (! $assignedTo) {
-            return response()->json([
-                'message' => 'Choose the relationship manager who will own this application.',
-                'errors' => ['assigned_to' => ['A relationship manager must be selected.']],
-            ], 422);
-        }
-
-        $application = Application::find($id);
-
-        if (! $application) {
-            return response()->json(['message' => 'Application not found.'], 404);
-        }
-
+        $application = Application::findOrFail($id);
         $this->authorizeRecord($request, $application);
-
-        $rm = \App\Models\RelationshipManager::where('user_id', $assignedTo)->first();
-
-        if (! $rm) {
-            return response()->json([
-                'message' => 'The selected user is not a relationship manager.',
-                'errors' => ['assigned_to' => ['The selected user is not a relationship manager.']],
-            ], 422);
+        $assignedTo = $data['assigned_to'] ?? null;
+        $rm = !empty($data['relationship_manager_id'])
+            ? \App\Models\RelationshipManager::with('user')->findOrFail($data['relationship_manager_id'])
+            : ($assignedTo ? \App\Models\RelationshipManager::with('user')->where('user_id', $assignedTo)->first() : null);
+        if (!$rm) {
+            return response()->json(['message' => 'Choose a valid relationship manager.'], 422);
         }
-
-        DB::transaction(function () use ($application, $assignedTo, $rm, $data, $request) {
-            $application->forceFill(['assigned_rm_id' => $rm->id])->save();
-
-            \App\Models\ApplicationAssignment::create([
-                'application_id' => $application->id,
-                'assigned_to' => $assignedTo,
-                'assigned_to_type' => 'rm',
-                'assigned_by' => $request->user()->id,
-                'note' => $data['note'] ?? null,
-                'assigned_at' => now(),
-            ]);
-        });
-
-        return response()->json(['message' => 'Application assigned.']);
+        DB::transaction(fn () => $this->rmWorkload->transferCase($application, $rm, $request->user()->id, $data['note'] ?? 'Manual case transfer.', 'manual'));
+        return response()->json(['message' => 'Application transferred. All case history and linked records remain attached.']);
     }
 
     public function verifyDocument(Request $request, int $id, int $documentId): JsonResponse

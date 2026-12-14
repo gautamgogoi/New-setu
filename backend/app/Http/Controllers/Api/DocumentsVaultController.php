@@ -28,7 +28,7 @@ class DocumentsVaultController extends Controller {
   return response()->json(['message'=>'Document request added to the case vault.','data'=>['id'=>$item->id]],201);
  }
  public function upload(Request $r,int $applicationId): JsonResponse {
-  $this->assertAccess($r);$a=Application::findOrFail($applicationId);$this->assertApplicationAccess($r,$a);$d=$r->validate(['document_name'=>['required','string','max:180'],'file'=>['required','file','max:20480','mimes:pdf,jpg,jpeg,png,webp'],'request_id'=>['nullable','integer']]);
+  $this->assertAccess($r);$a=Application::findOrFail($applicationId);$this->assertApplicationAccess($r,$a);$d=$r->validate(['document_name'=>['required','string','max:180'],'file'=>['required','file','max:20480','mimes:pdf,jpg,jpeg,png,webp'],'request_id'=>['nullable','integer','exists:document_vault_items,id']]);
   $item=$this->vault->storeRequestedUpload($a,$d['document_name'],$d['file'],$r->user()->id,$d['request_id']??null);return response()->json(['message'=>'Document uploaded to the case vault.','data'=>['id'=>$item->id]],201);
  }
  public function download(Request $r,int $applicationId,int $itemId): StreamedResponse|JsonResponse {

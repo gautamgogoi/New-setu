@@ -55,6 +55,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Network Onboarding", href: "/dashboard/admin/network-onboarding", icon: UserSquare2, permission: "partners.view" },
   { label: "Employees", href: "/dashboard/admin/employees", icon: Users },
   { label: "Relationship Managers", href: "/dashboard/admin/rms", icon: UserSquare2 },
+  { label: "RM Workload & Leave", href: "/dashboard/admin/rm-workload", icon: Activity },
   { label: "Official Mailboxes", href: "/dashboard/admin/mailboxes", icon: Mail },
   { label: "Documents Vault", href: "/dashboard/admin/documents-vault", icon: FileStack, permission: "applications.view" },
   { label: "Services", href: "/dashboard/admin/services", icon: FileStack },

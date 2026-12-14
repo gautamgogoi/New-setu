@@ -30,8 +30,13 @@ class DocumentsVaultService {
  }
  public function storeRequestedUpload(Application $a,string $name,$file,int $userId,?int $requestId=null): DocumentVaultItem {
   $folder='documents-vault/'.$this->folderName($a); Storage::disk('private')->makeDirectory($folder);
-  $base=Str::slug(pathinfo($file->getClientOriginalName(),PATHINFO_FILENAME),'_') ?: 'document'; $ext=$file->getClientOriginalExtension(); $filename=$base.'_'.Str::uuid().($ext?'.'.$ext:''); $path=$file->storeAs($folder,$filename,'private');
-  if($requestId){$item=DocumentVaultItem::where('application_id',$a->id)->findOrFail($requestId);$item->forceFill(['document_name'=>$name,'file_name'=>$filename,'file_path'=>$path,'mime_type'=>$file->getMimeType(),'size_bytes'=>$file->getSize(),'status'=>'available','uploaded_by'=>$userId])->save();return $item;}
-  return DocumentVaultItem::create(['application_id'=>$a->id,'customer_id'=>$a->customer_id,'folder_name'=>$this->folderName($a),'source_type'=>'vault_upload','document_name'=>$name,'file_name'=>$filename,'file_path'=>$path,'mime_type'=>$file->getMimeType(),'size_bytes'=>$file->getSize(),'status'=>'available','uploaded_by'=>$userId]);
+  $label=Str::slug($name,'_') ?: 'document'; $ext=$file->getClientOriginalExtension();
+  $filename=$label.'_'.Str::uuid().($ext?'.'.$ext:''); $path=$file->storeAs($folder,$filename,'private');
+  if($requestId){
+   $item=DocumentVaultItem::where('application_id',$a->id)->where('source_type','requested')->where('status','requested')->findOrFail($requestId);
+   $item->forceFill(['document_name'=>$name,'file_name'=>$filename,'file_path'=>$path,'mime_type'=>$file->getMimeType(),'size_bytes'=>$file->getSize(),'status'=>'available','uploaded_by'=>$userId,'metadata'=>array_merge($item->metadata??[],['original_upload_name'=>$file->getClientOriginalName(),'uploaded_at'=>now()->toIso8601String()])])->save();
+   return $item;
+  }
+  return DocumentVaultItem::create(['application_id'=>$a->id,'customer_id'=>$a->customer_id,'folder_name'=>$this->folderName($a),'source_type'=>'vault_upload','document_name'=>$name,'file_name'=>$filename,'file_path'=>$path,'mime_type'=>$file->getMimeType(),'size_bytes'=>$file->getSize(),'status'=>'available','uploaded_by'=>$userId,'metadata'=>['original_upload_name'=>$file->getClientOriginalName()]]);
  }
 }
