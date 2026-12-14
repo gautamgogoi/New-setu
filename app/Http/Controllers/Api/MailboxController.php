@@ -53,9 +53,9 @@ class MailboxController extends Controller {
   $this->superAdmin($r);
   $d=$r->validate(['api_token'=>['required','string','min:20','max:5000'],'base_url'=>['nullable','url','starts_with:https://','max:255']]);
   $token=trim($d['api_token']);
-  if(preg_match('/\\s/',$token)) throw ValidationException::withMessages(['api_token'=>'The API token must not contain whitespace.']);
+  if(preg_match('/\s/',$token)) throw ValidationException::withMessages(['api_token'=>'The API token must not contain whitespace.']);
   $base=rtrim($d['base_url']??'https://api.mail.hostinger.com','/');
-  DB::table('mail_provider_settings')->updateOrInsert(['provider'=>'hostinger'],['encrypted_token'=>\\Illuminate\\Support\\Facades\\Crypt::encryptString($token),'token_hint'=>substr($token,0,4).'••••'.substr($token,-4),'base_url'=>$base,'updated_by'=>$r->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+  DB::table('mail_provider_settings')->updateOrInsert(['provider'=>'hostinger'],['encrypted_token'=>\Illuminate\Support\Facades\Crypt::encryptString($token),'token_hint'=>substr($token,0,4).'••••'.substr($token,-4),'base_url'=>$base,'updated_by'=>$r->user()->id,'created_at'=>now(),'updated_at'=>now()]);
   $this->audit($r,'mail_provider.credentials_updated','system@setuserve.com',['provider'=>'hostinger']);
   return response()->json(['message'=>'Hostinger Mail API credentials saved securely. The token is encrypted and cannot be retrieved from this screen.']);
  }
