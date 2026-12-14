@@ -34,6 +34,7 @@ import {
   Gift,
   Landmark,
   Search,
+  Mail,
 } from "lucide-react";
 
 export type NavItem = {
@@ -67,6 +68,8 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Support Tickets", href: "/dashboard/admin/support", icon: Headset },
   { label: "SEO Management", href: "/dashboard/admin/seo", icon: Search, permission: "seo.view" },
   { label: "Reports", href: "/dashboard/admin/reports", icon: BarChart3 },
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
+  { label: "Mail Settings", href: "/dashboard/admin/mail-settings", icon: Settings },
   { label: "Settings", href: "/dashboard/admin/settings", icon: Settings },
 ];
 
@@ -95,6 +98,7 @@ export const SEO_NAV: NavItem[] = [
 ];
 
 export const FINANCE_NAV: NavItem[] = [
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
   { label: "Overview", href: "/dashboard/admin", icon: LayoutDashboard },
   { label: "Wallet & Commission", href: "/dashboard/admin/wallet-commission", icon: WalletCards },
   { label: "Payouts", href: "/dashboard/admin/wallet-commission?tab=payouts", icon: HandCoins },
@@ -104,6 +108,7 @@ export const FINANCE_NAV: NavItem[] = [
 ];
 
 export const RM_NAV: NavItem[] = [
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
   { label: "Overview", href: "/dashboard/rm", icon: LayoutDashboard },
   { label: "Application Queue", href: "/dashboard/rm", icon: ListChecks },
   { label: "Customers", href: "/dashboard/admin/customers", icon: UsersRound },
@@ -112,6 +117,7 @@ export const RM_NAV: NavItem[] = [
 ];
 
 export const MASTER_DISTRIBUTOR_NAV: NavItem[] = [
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
   { label: "Dashboard", href: "/dashboard/master-distributor", icon: LayoutDashboard },
   { label: "All Distributors", href: "/dashboard/master-distributor/network/distributors", icon: UsersRound, permission: "md.network.manage" },
   { label: "Direct Retail Partners", href: "/dashboard/master-distributor/network/direct-partners", icon: Store, permission: "md.network.manage" },
@@ -142,6 +148,7 @@ export const MASTER_DISTRIBUTOR_NAV: NavItem[] = [
 ];
 
 export const DISTRIBUTOR_NAV: NavItem[] = [
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
   { label: "Overview", href: "/dashboard/distributor", icon: LayoutDashboard },
   { label: "Network Members", href: "/dashboard/distributor#members", icon: UsersRound },
   { label: "Applications", href: "/dashboard/distributor#applications", icon: ClipboardList },
@@ -151,6 +158,7 @@ export const DISTRIBUTOR_NAV: NavItem[] = [
 ];
 
 export const FIELD_AGENT_NAV: NavItem[] = [
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
   { label: "Dashboard", href: "/dashboard/field-agent", icon: LayoutDashboard },
   { label: "Onboard New Centre", href: "/dashboard/field-agent/onboard", icon: PlusCircle },
   { label: "My Onboarded Centres", href: "/dashboard/field-agent/centres", icon: Building2 },
@@ -183,6 +191,7 @@ export const FIELD_AGENT_MOBILE_NAV: NavItem[] = [
 ];
 
 export const RETAIL_PARTNER_NAV: NavItem[] = [
+  { label: "Official Mailbox", href: "/dashboard/mailbox", icon: Mail },
   { label: "Dashboard", href: "/dashboard/partner", icon: LayoutDashboard },
   { label: "Service Marketplace", href: "/dashboard/partner/marketplace", icon: Store },
   { label: "New Application", href: "/dashboard/partner/new-application", icon: PlusCircle },
