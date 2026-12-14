@@ -50,6 +50,9 @@ return function () {
             Route::delete('/{id}', [EmployeeController::class, 'destroy']);
         });
 
+        // RM workload overview used by the admin workload dashboard.
+        Route::get('/rm-workload', [RelationshipManagerController::class, 'workload']);
+
         Route::prefix('rms')->group(function () {
             Route::get('/', [RelationshipManagerController::class, 'index']);
             Route::post('/', [RelationshipManagerController::class, 'store']);
