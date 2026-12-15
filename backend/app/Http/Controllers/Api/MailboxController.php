@@ -57,14 +57,11 @@ class MailboxController extends Controller {
    if (!$primaryEmail || !filter_var($primaryEmail, FILTER_VALIDATE_EMAIL)) {
     throw ValidationException::withMessages(['application_id'=>'The consent-selected contact does not have a valid saved email address. Update the application contact details before sending.']);
    }
-   $participantEmails = array_values(array_unique(array_filter([
-    $application->customer?->email,
-    $application->partner?->email,
-    $application->assignedRm?->user?->email,
-    $application->fieldAgent?->user?->email,
-   ], fn ($email) => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL))));
+   // Application communications are sent only to the single contact who
+   // explicitly consented. Never disclose other applicants, partners, RMs or
+   // field-agent email addresses by automatically adding them to CC.
    $d['to'] = [$primaryEmail];
-   $d['cc'] = array_values(array_filter($participantEmails, fn ($email) => strcasecmp($email, $primaryEmail) !== 0));
+   $d['cc'] = [];
    $d['bcc'] = [];
    if (($d['communication_type'] ?? 'general') === 'document_request') {
     $requested = $d['requested_documents'] ?? [];
@@ -208,7 +205,7 @@ class MailboxController extends Controller {
   abort_unless($m && strcasecmp($m->email_address,(string)$target->email)===0,404,'The selected official mailbox is not linked or is suspended.');
   return $m;
  }
- private function admin(Request $r): void {$u=$r->user();abort_unless($u && ($u->hasRole('super_admin') || $u->hasPermission('mailboxes.manage')),403,'Mailbox management permission required.');}
+ private function admin(Request $r): void {$this->superAdmin($r);}
  private function audit(Request $r,string $event,string $email,array $meta=[]): void {
   DB::table('mailbox_audit_logs')->insert(['user_id'=>$r->user()->id,'mailbox_email'=>$email,'event'=>$event,'metadata'=>json_encode($meta,JSON_UNESCAPED_UNICODE),'ip_address'=>$r->ip(),'created_at'=>now()]);
  }

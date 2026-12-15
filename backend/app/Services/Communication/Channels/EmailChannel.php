@@ -4,12 +4,14 @@ namespace App\Services\Communication\Channels;
 
 use App\Services\Communication\CommunicationResult;
 use App\Services\Communication\Contracts\CommunicationChannel;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
+use App\Services\HostingerMailService;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class EmailChannel implements CommunicationChannel
 {
+    public function __construct(private readonly HostingerMailService $hostingerMail) {}
+
     public function name(): string
     {
         return 'email';
@@ -17,32 +19,31 @@ class EmailChannel implements CommunicationChannel
 
     public function send(string $destination, string $subject, string $body): CommunicationResult
     {
-        $mailer = (string) config('mail.default', 'log');
-
         try {
-            Mail::mailer($mailer)->raw($body, function ($message) use ($destination, $subject) {
-                $message->to($destination)->subject($subject);
-            });
-        } catch (Throwable $e) {
-            Log::error('Application communication email failed', [
-                'destination' => $destination,
-                'error' => $e->getMessage(),
-            ]);
+            $mailbox = DB::table('user_mailboxes')
+                ->where('email_address', 'noreply@setuserve.com')
+                ->where('is_active', true)
+                ->first();
 
-            return CommunicationResult::failed('mail:'.$mailer, $e->getMessage());
-        }
+            if (! $mailbox || ! filter_var($destination, FILTER_VALIDATE_EMAIL)) {
+                return CommunicationResult::failed(
+                    'hostinger-mail-api',
+                    'The notification mailbox is not linked or the recipient email address is invalid.'
+                );
+            }
 
-        // The log and array mailers write to a file instead of delivering the
-        // message. Reporting them as "sent" would be a false delivery claim.
-        if (in_array($mailer, ['log', 'array'], true)) {
-            Log::info('Application communication email written to mail log', [
-                'destination' => $destination,
+            $this->hostingerMail->send($mailbox->mailbox_resource_id, [
+                'to' => [$destination],
+                'displayName' => 'SetuServe',
                 'subject' => $subject,
+                'text' => $body,
             ]);
 
-            return CommunicationResult::logged('mail:'.$mailer, 'Email written to the mail log; no external delivery occurred.');
-        }
+            return CommunicationResult::sent('hostinger-mail-api');
+        } catch (Throwable $e) {
+            report($e);
 
-        return CommunicationResult::sent('mail:'.$mailer);
+            return CommunicationResult::failed('hostinger-mail-api', $e->getMessage());
+        }
     }
 }

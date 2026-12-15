@@ -17,9 +17,9 @@ type MailboxMapping = {id:number;user_id:number;email_address:string;mailbox_res
 type AuditEntry = {id:number;user_id?:number;mailbox_email:string;event:string;metadata?:unknown;ip_address?:string;created_at:string};
 
 export default function MailSettingsPage() {
-  const { hasRole, can } = useAuth();
+  const { hasRole } = useAuth();
   const isSuperAdmin = hasRole("super_admin");
-  const canManage = isSuperAdmin || can("mailboxes.manage");
+  const canManage = isSuperAdmin;
   const [configured,setConfigured] = React.useState(false);
   const [baseUrl,setBaseUrl] = React.useState("https://api.mail.hostinger.com");
   const [token,setToken] = React.useState("");
