@@ -619,8 +619,8 @@ class ApplicationController
 
         $this->authorize($request, 'applications.assign');
 
-        if (! $request->user()->hasRole('super_admin', 'admin_staff')) {
-            abort(403, 'Only administrators can transfer an application between relationship managers.');
+        if (! $request->user()->hasRole('super_admin', 'admin_staff', 'relationship_manager')) {
+            abort(403, 'Only administrators or the currently assigned RM can transfer this lead.');
         }
 
         $data = $request->validate([
