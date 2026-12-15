@@ -20,6 +20,7 @@ type DetailResponse = { data?: { message?: MailMessage; body?: { text?: string; 
 type ReplyRef = { kind: "reply" | "forward"; uid: number; folder: string };
 type MailboxMapping = { user_id: number; email_address: string; name: string; is_active: boolean };
 type ApplicationRow = { id:number; application_code:string; status:string; customer?:{name?:string;email?:string;mobile?:string}; service?:{name?:string}; partner?:{business_name?:string;email?:string} };
+type ApplicationCommunicationRow = { id:number; channel:string; recipient_type:string; recipient_name?:string|null; destination?:string|null; subject?:string|null; status:string; body?:string|null; sent_by?:string|null; sent_at?:string|null; created_at?:string|null };
 
 const fallbackFolders: Array<{key:string;label:string;unreadCount?:number}> = [{key:"INBOX",label:"Inbox"},{key:"INBOX.Sent",label:"Sent"},{key:"INBOX.Drafts",label:"Drafts"},{key:"INBOX.Spam",label:"Spam"},{key:"INBOX.Trash",label:"Trash"}];
 const addressText = (value: unknown): string => {
@@ -56,6 +57,9 @@ export default function MailboxPage() {
   const [applicationId,setApplicationId] = React.useState("");
   const [communicationType,setCommunicationType] = React.useState<"general"|"status_update"|"document_request">("general");
   const [requestedDocuments,setRequestedDocuments] = React.useState("");
+  const [applicationCommunications,setApplicationCommunications] = React.useState<ApplicationCommunicationRow[]>([]);
+  const [newStatus,setNewStatus] = React.useState("");
+  const [loadingCommunications,setLoadingCommunications] = React.useState(false);
   const [mailboxUserId,setMailboxUserId] = React.useState("");
   const [messages,setMessages] = React.useState<MailMessage[]>([]);
   const [selected,setSelected] = React.useState<MailMessage|null>(null);
@@ -75,6 +79,28 @@ export default function MailboxPage() {
   const [dark,setDark] = React.useState(false);
   const [mobileList,setMobileList] = React.useState(true);
 
+  React.useEffect(() => {
+    void api<{data:ApplicationRow[]}>("/applications?per_page=100").then(r => setApplications(r.data ?? [])).catch(() => setApplications([]));
+  }, []);
+
+  const loadApplicationCommunications = React.useCallback(async(id:string) => {
+    if (!id) { setApplicationCommunications([]); return; }
+    setLoadingCommunications(true);
+    try { const r = await api<{data:ApplicationCommunicationRow[]}>("/applications/"+id+"/communications"); setApplicationCommunications(r.data ?? []); }
+    catch(e) { setApplicationCommunications([]); toast.error(e instanceof Error ? e.message : "Could not load lead communication history"); }
+    finally { setLoadingCommunications(false); }
+  }, []);
+
+  React.useEffect(() => { void loadApplicationCommunications(applicationId); }, [applicationId,loadApplicationCommunications]);
+
+  const updateCrmStatus = async() => {
+    if (!applicationId || !newStatus) { toast.error("Select a lead and a new CRM status."); return; }
+    try {
+      await api("/applications/"+applicationId+"/status", { method:"POST", body:{status:newStatus,remarks:"Status updated from Official Mailbox."} });
+      setApplications(rows=>rows.map(a=>String(a.id)===applicationId?{...a,status:newStatus}:a));
+      toast.success("CRM status updated successfully."); setNewStatus(""); await loadApplicationCommunications(applicationId);
+    } catch(e) { toast.error(e instanceof Error ? e.message : "CRM status could not be updated"); }
+  };
   React.useEffect(() => {
     if (!isSuperAdmin) return;
     void api<{data:MailboxMapping[]}>("/admin/mailboxes/mappings").then(r => {
@@ -149,7 +175,8 @@ export default function MailboxPage() {
       if (isSuperAdmin && mailboxUserId) payload.mailbox_user_id = Number(mailboxUserId);
       await api("/mailbox/messages",{method:"POST",body:payload});
       toast.success(applicationId ? "Email sent and recorded in the application communication history." : "Message accepted for delivery");
-      setCompose(false);setTo("");setCc("");setSubject("");setBody("");setAttachments([]);setReplyRef(null);setApplicationId("");setCommunicationType("general");setRequestedDocuments("");
+      if (applicationId) void loadApplicationCommunications(applicationId);
+      setCompose(false);setTo("");setCc("");setSubject("");setBody("");setAttachments([]);setReplyRef(null);setApplicationId("");setCommunicationType("general");setRequestedDocuments("");setNewStatus("");
       if (folder.toLowerCase().includes("sent")) void loadMessages(folder);
     } catch(e) { toast.error(e instanceof Error?e.message:"Message could not be sent"); }
     finally { setSending(false); }
@@ -200,7 +227,14 @@ export default function MailboxPage() {
     </Card>
     {compose?<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Compose email"><form onSubmit={sendMessage} className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-background shadow-2xl sm:rounded-2xl">
       <div className="flex items-center justify-between border-b px-5 py-4"><div className="font-semibold">New message</div><Button type="button" variant="ghost" size="icon" onClick={()=>setCompose(false)}><X className="size-4"/></Button></div>
-      <div className="space-y-3 overflow-y-auto p-5"><div className="rounded-xl border bg-slate-50/70 p-3 dark:bg-slate-900"><div className="mb-2 text-sm font-semibold">Link to an application (optional)</div><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={applicationId} onChange={e=>{const id=e.target.value;setApplicationId(id);const app=applications.find(a=>String(a.id)===id);if(app){setTo(app.customer?.email??app.partner?.email??"");setSubject("Application "+app.application_code+" — "+(communicationType==="document_request"?"Documents required":communicationType==="status_update"?"Status update":"Message from SetuServe"));setBody("Hello "+(app.customer?.name??"Customer")+",\\n\\nRegarding your application "+app.application_code+" ("+(app.service?.name??"service")+"), current status: "+app.status+".\\n\\n");}}}><option value="">No application selected</option>{applications.map(a=><option key={a.id} value={a.id}>{a.application_code} · {a.customer?.name??"Customer"} · {a.status}</option>)}</select><div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={communicationType} onChange={e=>setCommunicationType(e.target.value as "general"|"status_update"|"document_request")}><option value="general">General application email</option><option value="status_update">Application status update</option><option value="document_request">Request documents</option></select>{communicationType==="document_request"?<Input value={requestedDocuments} onChange={e=>setRequestedDocuments(e.target.value)} placeholder="Documents needed (comma separated)"/>:null}</div><p className="mt-2 text-xs text-muted-foreground">The sent email will be added to this application’s communication history.</p></div><Input value={to} onChange={e=>setTo(e.target.value)} placeholder="To (email addresses separated by commas)"/><Input value={cc} onChange={e=>setCc(e.target.value)} placeholder="Cc (optional)"/><Input value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Subject"/><Textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="Write your message…" className="min-h-64 resize-y"/><div className="space-y-2 rounded-xl border border-dashed p-4"><label className="text-sm font-semibold">Attach documents</label><input type="file" multiple onChange={e=>setAttachments(Array.from(e.target.files??[]))} className="block w-full cursor-pointer text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2 file:font-medium file:text-primary-foreground"/>{attachments.length?<div className="flex flex-wrap gap-2">{attachments.map((file,i)=><span key={i} className="rounded-lg bg-muted px-3 py-1.5 text-xs">{file.name} · {(file.size/1024).toFixed(0)} KB</span>)}</div>:<p className="text-xs text-muted-foreground">Select one or more files to include with your email (up to 10 files).</p>}</div></div>
+      <div className="space-y-3 overflow-y-auto p-5"><div className="rounded-xl border bg-slate-50/70 p-3 dark:bg-slate-900"><div className="mb-2 text-sm font-semibold">Link to an application (optional)</div><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={applicationId} onChange={e=>{const id=e.target.value;setApplicationId(id);const app=applications.find(a=>String(a.id)===id);if(app){setTo(app.customer?.email??app.partner?.email??"");setSubject("Application "+app.application_code+" — "+(communicationType==="document_request"?"Documents required":communicationType==="status_update"?"Status update":"Message from SetuServe"));setBody("Hello "+(app.customer?.name??"Customer")+",\\n\\nRegarding your application "+app.application_code+" ("+(app.service?.name??"service")+"), current status: "+app.status+".\\n\\n");}}}><option value="">No application selected</option>{applications.map(a=><option key={a.id} value={a.id}>{a.application_code} · {a.customer?.name??"Customer"} · {a.status}</option>)}</select>
+{applicationId ? <div className="mt-3 space-y-3 rounded-lg border bg-background p-3">
+  <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="text-sm font-semibold">Lead communication timeline</div><div className="text-xs text-muted-foreground">Email history and delivery status</div></div><Button type="button" variant="outline" size="sm" onClick={()=>void loadApplicationCommunications(applicationId)}>Refresh timeline</Button></div>
+  {loadingCommunications ? <p className="text-xs text-muted-foreground">Loading communication history…</p> : applicationCommunications.length ? <div className="max-h-44 space-y-2 overflow-y-auto">{applicationCommunications.map(item=><div key={item.id} className="rounded-md bg-muted/50 p-2 text-xs"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{item.subject || item.channel+" communication"}</span><Badge variant={item.status==="sent"?"secondary":"outline"}>{item.status}</Badge></div><div className="mt-1 text-muted-foreground">To {item.recipient_name || item.destination || item.recipient_type} · {item.sent_by || "System"} · {item.sent_at ? new Date(item.sent_at).toLocaleString() : "Not delivered"}</div></div>)}</div> : <p className="text-xs text-muted-foreground">No communication recorded for this lead yet.</p>}
+  <div className="grid gap-2 sm:grid-cols-[1fr_auto]"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={newStatus} onChange={e=>setNewStatus(e.target.value)}><option value="">Update CRM status…</option>{["SUBMITTED","UNDER_REVIEW","DOCUMENT_REQUIRED","DOCUMENT_VERIFICATION","APPROVED","IN_PROCESS","ON_HOLD","REJECTED","DISBURSED","COMPLETED","CANCELLED"].map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select><Button type="button" variant="outline" onClick={()=>void updateCrmStatus()} disabled={!newStatus}>Update CRM</Button></div>
+  <p className="text-[11px] text-muted-foreground">CRM status changes only when you press Update CRM. Sending an email alone never changes the lead status.</p>
+</div> : null}
+<div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={communicationType} onChange={e=>setCommunicationType(e.target.value as "general"|"status_update"|"document_request")}><option value="general">General application email</option><option value="status_update">Application status update</option><option value="document_request">Request documents</option></select>{communicationType==="document_request"?<Input value={requestedDocuments} onChange={e=>setRequestedDocuments(e.target.value)} placeholder="Documents needed (comma separated)"/>:null}</div><p className="mt-2 text-xs text-muted-foreground">The sent email will be added to this application’s communication history.</p></div><Input value={to} onChange={e=>setTo(e.target.value)} placeholder="To (email addresses separated by commas)"/><Input value={cc} onChange={e=>setCc(e.target.value)} placeholder="Cc (optional)"/><Input value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Subject"/><Textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="Write your message…" className="min-h-64 resize-y"/><div className="space-y-2 rounded-xl border border-dashed p-4"><label className="text-sm font-semibold">Attach documents</label><input type="file" multiple onChange={e=>setAttachments(Array.from(e.target.files??[]))} className="block w-full cursor-pointer text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2 file:font-medium file:text-primary-foreground"/>{attachments.length?<div className="flex flex-wrap gap-2">{attachments.map((file,i)=><span key={i} className="rounded-lg bg-muted px-3 py-1.5 text-xs">{file.name} · {(file.size/1024).toFixed(0)} KB</span>)}</div>:<p className="text-xs text-muted-foreground">Select one or more files to include with your email (up to 10 files).</p>}</div></div>
       <div className="flex justify-between border-t p-4"><span className="self-center text-xs text-muted-foreground">Sending from {activeEmail}</span><Button type="submit" disabled={sending}><Send className="mr-2 size-4"/>{sending?"Sending…":"Send email"}</Button></div>
     </form></div>:null}
   </div>;
