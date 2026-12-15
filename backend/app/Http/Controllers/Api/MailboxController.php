@@ -19,7 +19,7 @@ class MailboxController extends Controller {
  public function folders(Request $r): JsonResponse { $m=$this->mapping($r); return $this->proxy(fn()=>response()->json(['data'=>$this->mail->folders($m->mailbox_resource_id)])); }
  public function messages(Request $r): JsonResponse {
   $m=$this->mapping($r); $d=$r->validate(['folder'=>['nullable','string','max:120'],'page'=>['nullable','integer','min:1'],'per_page'=>['nullable','integer','min:1','max:50']]);
-  return $this->proxy(function()use($m,$d,$r,$application){$folder=$d['folder']??'INBOX';$out=$this->mail->messages($m->mailbox_resource_id,$folder,(int)($d['page']??1),(int)($d['per_page']??25));$this->audit($r,'messages.list',$m->email_address,['folder'=>$folder]);return response()->json($out);});
+  return $this->proxy(function()use($m,$d,$r){$folder=$d['folder']??'INBOX';$out=$this->mail->messages($m->mailbox_resource_id,$folder,(int)($d['page']??1),(int)($d['per_page']??25));$this->audit($r,'messages.list',$m->email_address,['folder'=>$folder]);return response()->json($out);});
  }
  public function showMessage(Request $r,string $folder,int $uid): JsonResponse {
   $m=$this->mapping($r);return $this->proxy(function()use($m,$folder,$uid,$r){$out=$this->mail->message($m->mailbox_resource_id,$folder,$uid);$this->audit($r,'message.read',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
@@ -53,13 +53,33 @@ class MailboxController extends Controller {
    }
   }
   if(!empty($d['inReplyTo']) && !empty($d['forwardOf'])) throw ValidationException::withMessages(['inReplyTo'=>'A message cannot be both a reply and a forward.']);
-  return $this->proxy(function()use($m,$d,$r){
+  return $this->proxy(function()use($m,$d,$r,$application){
    $p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject'])];
    foreach(['cc','bcc','text','html','attachments','inReplyTo','forwardOf'] as $key) if(!empty($d[$key])) $p[$key]=$d[$key];
-   $this->mail->send($m->mailbox_resource_id,$p);
+   $communication = null;
    if ($application) {
     $recipientType = $application->customer && in_array(strtolower((string)$application->customer->email), array_map('strtolower',$p['to']), true) ? 'customer' : 'partner';
-    ApplicationCommunication::create(['application_id'=>$application->id,'channel'=>'email','recipient_type'=>$recipientType,'recipient_name'=>$recipientType==='customer' ? $application->customer?->name : $application->partner?->business_name,'destination'=>implode(', ',$p['to']),'subject'=>$p['subject'],'body'=>$p['text']??strip_tags($p['html']??''),'status'=>'sent','provider'=>'Hostinger Mail API','sent_by'=>$r->user()->id,'sent_at'=>now()]);
+    $communication = ApplicationCommunication::create([
+     'application_id'=>$application->id,
+     'channel'=>'email',
+     'recipient_type'=>$recipientType,
+     'recipient_name'=>$recipientType==='customer' ? $application->customer?->name : $application->partner?->business_name,
+     'destination'=>implode(', ',$p['to']),
+     'subject'=>$p['subject'],
+     'body'=>$p['text']??strip_tags($p['html']??''),
+     'status'=>'queued',
+     'provider'=>'Hostinger Mail API',
+     'sent_by'=>$r->user()->id,
+    ]);
+   }
+   try {
+    $this->mail->send($m->mailbox_resource_id,$p);
+    if ($communication) $communication->forceFill(['status'=>'sent','sent_at'=>now(),'error'=>null])->save();
+   } catch (Throwable $e) {
+    if ($communication) $communication->forceFill(['status'=>'failed','error'=>$e->getMessage()])->save();
+    throw $e;
+   }
+   if ($application) {
    }
    $this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject'],'attachment_count'=>count($p['attachments']??[]),'application_id'=>$application?->id,'communication_type'=>$d['communication_type']??null]);
    return response()->json(['message'=>'Hostinger accepted the email for delivery.','application_id'=>$application?->id],202);
