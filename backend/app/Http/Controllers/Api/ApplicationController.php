@@ -485,6 +485,31 @@ class ApplicationController
             ]);
         });
 
+        $application->loadMissing(['partner', 'assignedRm', 'fieldAgent']);
+        $participantUserIds = array_unique(array_filter([
+            $application->partner?->user_id,
+            $application->assignedRm?->user_id,
+            $application->fieldAgent?->user_id,
+        ]));
+        foreach ($participantUserIds as $participantUserId) {
+            if ((int) $participantUserId === (int) $request->user()->id) {
+                continue;
+            }
+            \App\Models\Notification::create([
+                'template_key' => 'application_status_changed',
+                'channel' => 'in_app',
+                'user_id' => $participantUserId,
+                'notifiable_type' => Application::class,
+                'notifiable_id' => $application->id,
+                'subject' => 'Application status updated: '.$application->application_code,
+                'body' => 'Application '.$application->application_code.' changed from '.$from.' to '.$to.'.',
+                'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'from_status' => $from, 'to_status' => $to, 'event' => 'application_status_changed'],
+                'status' => 'sent',
+                'attempts' => 1,
+                'sent_at' => now(),
+            ]);
+        }
+
         if ($to === 'COMPLETED') {
             $this->commissionService->createForApplication($application->fresh());
         }
