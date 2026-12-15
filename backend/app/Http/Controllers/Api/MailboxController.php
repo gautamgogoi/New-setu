@@ -143,30 +143,30 @@ class MailboxController extends Controller {
   if (in_array($role,['super_admin','admin_staff','finance_manager'],true)) return;
 
   if ($role==='relationship_manager') {
-   $rm=\\App\\Models\\RelationshipManager::where('user_id',$u->id)->first();
+   $rm=\App\Models\RelationshipManager::where('user_id',$u->id)->first();
    abort_unless($rm && (int)$application->assigned_rm_id===(int)$rm->id,403,'This application is outside your assigned portfolio.');
    return;
   }
   if ($role==='retail_partner') {
-   $partner=\\App\\Models\\Partner::where('user_id',$u->id)->first();
+   $partner=\App\Models\Partner::where('user_id',$u->id)->first();
    abort_unless($partner && (int)$application->partner_id===(int)$partner->id,403,'This application does not belong to your partner account.');
    return;
   }
   if ($role==='field_agent') {
-   $agent=\\App\\Models\\FieldAgent::where('user_id',$u->id)->first();
+   $agent=\App\Models\FieldAgent::where('user_id',$u->id)->first();
    abort_unless($agent && (int)$application->field_agent_id===(int)$agent->id,403,'This application is outside your assigned portfolio.');
    return;
   }
   if ($role==='distributor') {
-   $distributor=\\App\\Models\\Distributor::where('user_id',$u->id)->first();
-   $partner=$application->partner_id ? \\App\\Models\\Partner::find($application->partner_id) : null;
+   $distributor=\App\Models\Distributor::where('user_id',$u->id)->first();
+   $partner=$application->partner_id ? \App\Models\Partner::find($application->partner_id) : null;
    abort_unless($distributor && $partner && (int)$partner->distributor_id===(int)$distributor->id,403,'This application is outside your distributor network.');
    return;
   }
   if ($role==='master_distributor') {
-   $master=\\App\\Models\\MasterDistributor::where('user_id',$u->id)->first();
-   $partner=$application->partner_id ? \\App\\Models\\Partner::find($application->partner_id) : null;
-   $networkIds=$master ? \\App\\Models\\Distributor::where('master_distributor_id',$master->id)->pluck('id') : collect();
+   $master=\App\Models\MasterDistributor::where('user_id',$u->id)->first();
+   $partner=$application->partner_id ? \App\Models\Partner::find($application->partner_id) : null;
+   $networkIds=$master ? \App\Models\Distributor::where('master_distributor_id',$master->id)->pluck('id') : collect();
    $allowed=$master && $partner && ((int)$partner->master_distributor_id===(int)$master->id || ($partner->distributor_id && $networkIds->contains((int)$partner->distributor_id)));
    abort_unless($allowed,403,'This application is outside your master distributor network.');
    return;
