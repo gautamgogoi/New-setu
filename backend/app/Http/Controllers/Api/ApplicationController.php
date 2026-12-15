@@ -23,6 +23,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class ApplicationController
@@ -583,6 +584,10 @@ class ApplicationController
      */
     private function resolveProductCategoryRm(\App\Models\Service $service, ?\App\Models\Product $product): ?\App\Models\RelationshipManager
     {
+        if (! Schema::hasTable('rm_assignment_rules')) {
+            return null;
+        }
+
         $rule = null;
 
         if ($product) {
@@ -608,6 +613,10 @@ class ApplicationController
 
     public function transferToRm(Request $request, int $id): JsonResponse
     {
+        if (! Schema::hasTable('application_rm_transfers')) {
+            return response()->json(['message' => 'RM transfer feature is awaiting its database migration.'], 503);
+        }
+
         $this->authorize($request, 'applications.assign');
 
         if (! $request->user()->hasRole('super_admin', 'admin_staff')) {
@@ -695,6 +704,10 @@ class ApplicationController
 
     public function rmTransferHistory(Request $request, int $id): JsonResponse
     {
+        if (! Schema::hasTable('application_rm_transfers')) {
+            return response()->json(['data' => []]);
+        }
+
         $this->authorize($request, 'applications.view');
         $application = Application::findOrFail($id);
         $this->authorizeRecord($request, $application);
