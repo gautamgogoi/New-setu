@@ -521,6 +521,8 @@ export type NotificationItem = {
   id: number | string;
   title?: string;
   message?: string | null;
+  subject?: string | null;
+  body?: string | null;
   type?: string;
   read_at?: string | null;
   created_at?: string;
