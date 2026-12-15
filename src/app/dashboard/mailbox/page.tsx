@@ -155,7 +155,7 @@ export default function MailboxPage() {
     finally { setSending(false); }
   };
 
-  const folderOptions = folders.length
+  const folderOptions: Array<{key:string;label:string;unreadCount?:number}> = folders.length
     ? folders.map(f=>({key:String(f.path??f.name??""),label:String(f.name??f.path??"")})).filter(f=>f.key)
     : fallbackFolders;
   const visible = messages.filter(m=>[m.subject,addressText(m.from),m.snippet].join(" ").toLowerCase().includes(query.toLowerCase()));
