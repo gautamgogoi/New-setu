@@ -8,6 +8,7 @@ use App\Services\HostingerMailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 class MailboxController extends Controller {
@@ -40,6 +41,7 @@ class MailboxController extends Controller {
    'forwardOf.uid'=>['nullable','integer','min:1'],'forwardOf.folder'=>['nullable','string','max:120'],
   ]);
   if(empty($d['text']) && empty($d['html'])) throw ValidationException::withMessages(['text'=>'A plain-text or HTML message body is required.']);
+  if (($d['communication_type'] ?? 'general') === 'document_request' && empty($d['application_id'])) throw ValidationException::withMessages(['application_id'=>'Select a CRM application to track requested documents.']);
   $application = null;
   if (!empty($d['application_id'])) {
    $application = Application::with(['customer','partner','assignedRm.user','fieldAgent.user'])->findOrFail($d['application_id']);
@@ -76,6 +78,21 @@ class MailboxController extends Controller {
    try {
     $this->mail->send($m->mailbox_resource_id,$p);
     if ($communication) $communication->forceFill(['status'=>'sent','sent_at'=>now(),'error'=>null])->save();
+    if ($application && ($d['communication_type'] ?? 'general') === 'document_request' && Schema::hasTable('application_document_requests')) {
+     foreach (($d['requested_documents'] ?? []) as $documentName) {
+      DB::table('application_document_requests')->insert([
+       'application_id'=>$application->id,
+       'requested_by'=>$r->user()->id,
+       'requested_from'=>$recipientType,
+       'document_name'=>trim($documentName),
+       'instructions'=>$p['text'] ?? null,
+       'status'=>'requested',
+       'requested_at'=>now(),
+       'created_at'=>now(),
+       'updated_at'=>now(),
+      ]);
+     }
+    }
    } catch (Throwable $e) {
     if ($communication) $communication->forceFill(['status'=>'failed','error'=>$e->getMessage()])->save();
     throw $e;
