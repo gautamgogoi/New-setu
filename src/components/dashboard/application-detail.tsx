@@ -398,6 +398,23 @@ export function ApplicationDetail({
             </dl>
           </SectionCard>
 
+
+          <SectionCard title="RM Transfer History" description="Auditable ownership changes for this application.">
+            {(transferHistory.data?.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No RM transfers recorded.</p>
+            ) : (
+              <div className="space-y-3">
+                {(transferHistory.data?.data ?? []).map((entry) => (
+                  <div key={entry.id} className="rounded-lg border p-3 text-sm">
+                    <p className="font-medium">{entry.from_rm ?? "Unassigned"} → {entry.to_rm}</p>
+                    <p className="mt-1 text-muted-foreground">{entry.reason}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{entry.transferred_by ? "Transferred by " + entry.transferred_by + " · " : ""}{formatDateTime(entry.created_at)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+
           <SectionCard title="Responses" description="Values captured by the application form.">
             {(app.responses?.length ?? 0) > 0 ? (
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
