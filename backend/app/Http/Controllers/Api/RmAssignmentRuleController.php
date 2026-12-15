@@ -7,6 +7,7 @@ use App\Models\RelationshipManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class RmAssignmentRuleController
@@ -16,6 +17,9 @@ class RmAssignmentRuleController
     public function index(Request $request): JsonResponse
     {
         $this->authorize($request, 'applications.assign');
+        if (! Schema::hasTable('rm_assignment_rules')) {
+            return response()->json(['message' => 'RM assignment setup is awaiting its database migration.'], 503);
+        }
 
         $categories = DB::table('service_categories')
             ->orderBy('name')
@@ -58,6 +62,9 @@ class RmAssignmentRuleController
     public function upsert(Request $request): JsonResponse
     {
         $this->authorize($request, 'applications.assign');
+        if (! Schema::hasTable('rm_assignment_rules')) {
+            return response()->json(['message' => 'RM assignment setup is awaiting its database migration.'], 503);
+        }
 
         $data = $request->validate([
             'scope_type' => ['required', Rule::in(['category', 'product'])],
@@ -93,6 +100,9 @@ class RmAssignmentRuleController
     public function destroy(Request $request, int $id): JsonResponse
     {
         $this->authorize($request, 'applications.assign');
+        if (! Schema::hasTable('rm_assignment_rules')) {
+            return response()->json(['message' => 'RM assignment setup is awaiting its database migration.'], 503);
+        }
 
         $updated = DB::table('rm_assignment_rules')
             ->where('id', $id)
