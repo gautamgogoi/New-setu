@@ -617,7 +617,11 @@ class ApplicationController
             return response()->json(['message' => 'RM transfer feature is awaiting its database migration.'], 503);
         }
 
-        $this->authorize($request, 'applications.assign');
+        if ($request->user()->hasRole('relationship_manager')) {
+            $this->authorize($request, 'applications.view');
+        } else {
+            $this->authorize($request, 'applications.assign');
+        }
 
         if (! $request->user()->hasRole('super_admin', 'admin_staff', 'relationship_manager')) {
             abort(403, 'Only administrators or the currently assigned RM can transfer this lead.');
