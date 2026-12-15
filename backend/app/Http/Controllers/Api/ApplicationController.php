@@ -398,7 +398,7 @@ class ApplicationController
             $application->forceFill(['wallet_transaction_id' => $transaction->id])->save();
 
             if ($assignedRm) {
-                \App\\Models\ApplicationAssignment::create([
+                \App\Models\ApplicationAssignment::create([
                     'application_id' => $application->id,
                     'assigned_to' => $assignedRm->user_id,
                     'assigned_to_type' => 'rm',
@@ -406,7 +406,7 @@ class ApplicationController
                     'note' => 'Automatically assigned by product/category RM rule.',
                     'assigned_at' => now(),
                 ]);
-                \App\\Models\\Notification::create([
+                \App\Models\Notification::create([
                     'template_key' => 'new_lead_assigned',
                     'channel' => 'in_app',
                     'user_id' => $assignedRm->user_id,
@@ -581,7 +581,7 @@ class ApplicationController
      * Product rules take precedence over category rules. Unmatched leads stay
      * unassigned for administrator review.
      */
-    private function resolveProductCategoryRm(\App\\Models\\Service $service, ?\App\\Models\\Product $product): ?\App\\Models\\RelationshipManager
+    private function resolveProductCategoryRm(\App\Models\Service $service, ?\App\Models\Product $product): ?\App\Models\RelationshipManager
     {
         $rule = null;
 
@@ -602,7 +602,7 @@ class ApplicationController
         }
 
         return $rule
-            ? \App\\Models\\RelationshipManager::whereKey($rule->relationship_manager_id)->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))->first()
+            ? \App\Models\RelationshipManager::whereKey($rule->relationship_manager_id)->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))->first()
             : null;
     }
 
@@ -624,7 +624,7 @@ class ApplicationController
             return response()->json(['message' => 'Application not found.'], 404);
         }
 
-        $rm = \App\\Models\\RelationshipManager::with('user')->where('user_id', $data['relationship_manager_id'])->first();
+        $rm = \App\Models\RelationshipManager::with('user')->where('user_id', $data['relationship_manager_id'])->first();
         if (! $rm || ! $rm->user || $rm->user->status === 'suspended') {
             return response()->json(['message' => 'Select an active Relationship Manager.'], 422);
         }
@@ -638,7 +638,7 @@ class ApplicationController
         DB::transaction(function () use ($application, $rm, $previousRmId, $data, $request) {
             $application->forceFill(['assigned_rm_id' => $rm->id])->save();
 
-            \App\\Models\ApplicationAssignment::create([
+            \App\Models\ApplicationAssignment::create([
                 'application_id' => $application->id,
                 'assigned_to' => $rm->user_id,
                 'assigned_to_type' => 'rm',
@@ -657,7 +657,7 @@ class ApplicationController
                 'updated_at' => now(),
             ]);
 
-            \App\\Models\\Notification::create([
+            \App\Models\Notification::create([
                 'template_key' => 'lead_transferred',
                 'channel' => 'in_app',
                 'user_id' => $rm->user_id,
@@ -670,9 +670,9 @@ class ApplicationController
             ]);
 
             if ($previousRmId) {
-                $previousUserId = \App\\Models\\RelationshipManager::whereKey($previousRmId)->value('user_id');
+                $previousUserId = \App\Models\RelationshipManager::whereKey($previousRmId)->value('user_id');
                 if ($previousUserId) {
-                    \App\\Models\\Notification::create([
+                    \App\Models\Notification::create([
                         'template_key' => 'lead_transferred_out',
                         'channel' => 'in_app',
                         'user_id' => $previousUserId,
