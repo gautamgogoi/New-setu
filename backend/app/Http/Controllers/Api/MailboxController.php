@@ -208,7 +208,7 @@ class MailboxController extends Controller {
   abort_unless($m && strcasecmp($m->email_address,(string)$target->email)===0,404,'The selected official mailbox is not linked or is suspended.');
   return $m;
  }
- private function admin(Request $r): void {$u=$r->user();abort_unless($u && ($u->hasRole('super_admin') || $u->hasPermission('mailboxes.manage')),403,'Mailbox management permission required.');}
+ private function admin(Request $r): void {$this->superAdmin($r);}
  private function audit(Request $r,string $event,string $email,array $meta=[]): void {
   DB::table('mailbox_audit_logs')->insert(['user_id'=>$r->user()->id,'mailbox_email'=>$email,'event'=>$event,'metadata'=>json_encode($meta,JSON_UNESCAPED_UNICODE),'ip_address'=>$r->ip(),'created_at'=>now()]);
  }
