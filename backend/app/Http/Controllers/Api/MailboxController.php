@@ -2,6 +2,8 @@
 namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Application;
+use App\Models\ApplicationCommunication;
 use App\Services\HostingerMailService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ class MailboxController extends Controller {
  public function folders(Request $r): JsonResponse { $m=$this->mapping($r); return $this->proxy(fn()=>response()->json(['data'=>$this->mail->folders($m->mailbox_resource_id)])); }
  public function messages(Request $r): JsonResponse {
   $m=$this->mapping($r); $d=$r->validate(['folder'=>['nullable','string','max:120'],'page'=>['nullable','integer','min:1'],'per_page'=>['nullable','integer','min:1','max:50']]);
-  return $this->proxy(function()use($m,$d,$r){$folder=$d['folder']??'INBOX';$out=$this->mail->messages($m->mailbox_resource_id,$folder,(int)($d['page']??1),(int)($d['per_page']??25));$this->audit($r,'messages.list',$m->email_address,['folder'=>$folder]);return response()->json($out);});
+  return $this->proxy(function()use($m,$d,$r,$application){$folder=$d['folder']??'INBOX';$out=$this->mail->messages($m->mailbox_resource_id,$folder,(int)($d['page']??1),(int)($d['per_page']??25));$this->audit($r,'messages.list',$m->email_address,['folder'=>$folder]);return response()->json($out);});
  }
  public function showMessage(Request $r,string $folder,int $uid): JsonResponse {
   $m=$this->mapping($r);return $this->proxy(function()use($m,$folder,$uid,$r){$out=$this->mail->message($m->mailbox_resource_id,$folder,$uid);$this->audit($r,'message.read',$m->email_address,['folder'=>$folder,'uid'=>$uid]);return response()->json(['data'=>$out]);});
@@ -34,16 +36,33 @@ class MailboxController extends Controller {
    'attachments.*.contentType'=>['nullable','string','max:150'],
    'attachments.*.cid'=>['nullable','string','max:255'],'attachments.*.encoding'=>['nullable','in:base64,utf8'],
    'inReplyTo.uid'=>['nullable','integer','min:1'],'inReplyTo.folder'=>['nullable','string','max:120'],
+   'application_id'=>['nullable','integer','exists:applications,id'],'communication_type'=>['nullable','in:general,status_update,document_request'],'requested_documents'=>['nullable','array','max:20'],'requested_documents.*'=>['string','max:180'],
    'forwardOf.uid'=>['nullable','integer','min:1'],'forwardOf.folder'=>['nullable','string','max:120'],
   ]);
   if(empty($d['text']) && empty($d['html'])) throw ValidationException::withMessages(['text'=>'A plain-text or HTML message body is required.']);
+  $application = null;
+  if (!empty($d['application_id'])) {
+   $application = Application::with(['customer','partner'])->findOrFail($d['application_id']);
+   $this->authorizeApplicationCommunication($r, $application);
+   $allowed = array_filter([$application->customer?->email, $application->partner?->email]);
+   if ($allowed && !array_intersect(array_map('strtolower', $d['to']), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, send to the application customer or partner email address.']);
+   if (($d['communication_type'] ?? 'general') === 'document_request') {
+    $requested = $d['requested_documents'] ?? [];
+    if (!$requested) throw ValidationException::withMessages(['requested_documents'=>'Add at least one document to request.']);
+    $d['text'] .= "\n\nDocuments requested:\n- ".implode("\n- ", $requested);
+   }
+  }
   if(!empty($d['inReplyTo']) && !empty($d['forwardOf'])) throw ValidationException::withMessages(['inReplyTo'=>'A message cannot be both a reply and a forward.']);
   return $this->proxy(function()use($m,$d,$r){
    $p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject'])];
    foreach(['cc','bcc','text','html','attachments','inReplyTo','forwardOf'] as $key) if(!empty($d[$key])) $p[$key]=$d[$key];
    $this->mail->send($m->mailbox_resource_id,$p);
-   $this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject'],'attachment_count'=>count($p['attachments']??[])]);
-   return response()->json(['message'=>'Hostinger accepted the email for delivery.'],202);
+   if ($application) {
+    $recipientType = $application->customer && in_array(strtolower((string)$application->customer->email), array_map('strtolower',$p['to']), true) ? 'customer' : 'partner';
+    ApplicationCommunication::create(['application_id'=>$application->id,'channel'=>'email','recipient_type'=>$recipientType,'recipient_name'=>$recipientType==='customer' ? $application->customer?->name : $application->partner?->business_name,'destination'=>implode(', ',$p['to']),'subject'=>$p['subject'],'body'=>$p['text']??strip_tags($p['html']??''),'status'=>'sent','provider'=>'Hostinger Mail API','sent_by'=>$r->user()->id,'sent_at'=>now()]);
+   }
+   $this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject'],'attachment_count'=>count($p['attachments']??[]),'application_id'=>$application?->id,'communication_type'=>$d['communication_type']??null]);
+   return response()->json(['message'=>'Hostinger accepted the email for delivery.','application_id'=>$application?->id],202);
   });
  }
  public function markRead(Request $r,string $folder,int $uid): JsonResponse {
@@ -78,6 +97,22 @@ class MailboxController extends Controller {
   DB::table('mail_provider_settings')->updateOrInsert(['provider'=>'hostinger'],['encrypted_token'=>\Illuminate\Support\Facades\Crypt::encryptString($token),'token_hint'=>substr($token,0,4).'••••'.substr($token,-4),'base_url'=>$base,'updated_by'=>$r->user()->id,'created_at'=>now(),'updated_at'=>now()]);
   $this->audit($r,'mail_provider.credentials_updated','system@setuserve.com',['provider'=>'hostinger']);
   return response()->json(['message'=>'Hostinger Mail API credentials saved securely. The token is encrypted and cannot be retrieved from this screen.']);
+ }
+
+ private function authorizeApplicationCommunication(Request $r, Application $application): void {
+  $u=$r->user(); $role=$u->role?->slug;
+  $staff=$u->hasRole('super_admin','admin_staff','relationship_manager','finance_manager');
+  abort_unless($staff || $u->hasPermission('applications.communicate'),403,'Application communication permission required.');
+  if ($role==='relationship_manager') {
+   $rm=\App\Models\RelationshipManager::where('user_id',$u->id)->first();
+   abort_unless($rm && (int)$application->assigned_rm_id===(int)$rm->id,403,'This application is outside your assigned portfolio.');
+  } elseif ($role==='retail_partner') {
+   $partner=\App\Models\Partner::where('user_id',$u->id)->first();
+   abort_unless($partner && (int)$application->partner_id===(int)$partner->id,403,'This application does not belong to your partner account.');
+  } elseif ($role==='field_agent') {
+   $agent=\App\Models\FieldAgent::where('user_id',$u->id)->first();
+   abort_unless($agent && (int)$application->field_agent_id===(int)$agent->id,403,'This application is outside your assigned portfolio.');
+  }
  }
  private function superAdmin(Request $r): void {
   $u=$r->user();
