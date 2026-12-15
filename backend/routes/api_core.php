@@ -112,6 +112,8 @@ return function () {
             ->where(['id' => '[0-9]+', 'documentId' => '[0-9]+']);
         Route::post('/applications/{id}/communications', [ApplicationController::class, 'sendCommunication'])->where('id', '[0-9]+');
         Route::get('/applications/{id}/communications', [ApplicationController::class, 'communications'])->where('id', '[0-9]+');
+        Route::get('/applications/{id}/document-requests', [ApplicationController::class, 'documentRequests'])->where('id', '[0-9]+');
+        Route::patch('/applications/{id}/document-requests/{requestId}', [ApplicationController::class, 'updateDocumentRequestStatus'])->where(['id' => '[0-9]+', 'requestId' => '[0-9]+']);
         Route::post('/applications/{id}/disbursement', [ApplicationController::class, 'recordDisbursement'])->where('id', '[0-9]+');
         Route::post('/applications/{id}/disbursement/{disbursementId}/verify', [ApplicationController::class, 'verifyDisbursement'])
             ->where(['id' => '[0-9]+', 'disbursementId' => '[0-9]+']);
