@@ -176,17 +176,17 @@ class ApplicationCommunicationService
 
         try {
             $mailbox = DB::table('user_mailboxes')
-                ->where('user_id', $rmUser->id)
+                ->where('email_address', 'noreply@setuserve.com')
                 ->where('is_active', true)
                 ->first();
 
             if (! $mailbox || ! $rmUser->email) {
-                throw new \RuntimeException('The assigned RM does not have an active SetuServe mailbox mapping. Configure their @setuserve.com mailbox before sending email.');
+                throw new \RuntimeException('The active noreply@setuserve.com mailbox is not linked, or the assigned RM has no email address.');
             }
 
             $this->hostingerMail->send($mailbox->mailbox_resource_id, [
                 'to' => [$rmUser->email],
-                'displayName' => $rmUser->name,
+                'displayName' => 'SetuServe Notifications',
                 'subject' => 'New lead assigned: '.$application->application_code,
                 'text' => $body,
             ]);
