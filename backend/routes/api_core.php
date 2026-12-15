@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\GrievanceController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PublicController;
 use App\Http\Controllers\Api\PublicRegistrationController;
+use App\Http\Controllers\Api\RmAssignmentRuleController;
 use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\WalletController;
 use Illuminate\Support\Facades\Route;
@@ -98,7 +99,12 @@ return function () {
         Route::get('/applications/{id}', [ApplicationController::class, 'show'])->where('id', '[0-9]+');
         Route::post('/applications/{id}/status', [ApplicationController::class, 'updateStatus'])->where('id', '[0-9]+');
         Route::post('/applications/{id}/remarks', [ApplicationController::class, 'addRemark'])->where('id', '[0-9]+');
-        Route::post('/applications/{id}/assign', [ApplicationController::class, 'assign'])->where('id', '[0-9]+');\n        Route::post('/applications/{id}/transfer-rm', [ApplicationController::class, 'transferToRm'])->where('id', '[0-9]+');\n        Route::get('/applications/{id}/rm-transfer-history', [ApplicationController::class, 'rmTransferHistory'])->where('id', '[0-9]+');\n        Route::get('/admin/rm-assignment-rules', [RmAssignmentRuleController::class, 'index']);\n        Route::post('/admin/rm-assignment-rules', [RmAssignmentRuleController::class, 'upsert']);\n        Route::delete('/admin/rm-assignment-rules/{id}', [RmAssignmentRuleController::class, 'destroy'])->where('id', '[0-9]+');
+        Route::post('/applications/{id}/assign', [ApplicationController::class, 'assign'])->where('id', '[0-9]+');
+        Route::post('/applications/{id}/transfer-rm', [ApplicationController::class, 'transferToRm'])->where('id', '[0-9]+');
+        Route::get('/applications/{id}/rm-transfer-history', [ApplicationController::class, 'rmTransferHistory'])->where('id', '[0-9]+');
+        Route::get('/admin/rm-assignment-rules', [RmAssignmentRuleController::class, 'index']);
+        Route::post('/admin/rm-assignment-rules', [RmAssignmentRuleController::class, 'upsert']);
+        Route::delete('/admin/rm-assignment-rules/{id}', [RmAssignmentRuleController::class, 'destroy'])->where('id', '[0-9]+');
         Route::get('/applications/{id}/documents/{documentId}', [ApplicationController::class, 'downloadDocument'])
             ->name('api.applications.document.download')
             ->where(['id' => '[0-9]+', 'documentId' => '[0-9]+']);
