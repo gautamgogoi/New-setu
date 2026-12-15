@@ -19,7 +19,8 @@ type MessageResponse = { data?: MailMessage[] };
 type DetailResponse = { data?: { message?: MailMessage; body?: { text?: string; html?: string; [key: string]: unknown } } };
 type ReplyRef = { kind: "reply" | "forward"; uid: number; folder: string };
 type MailboxMapping = { user_id: number; email_address: string; name: string; is_active: boolean };
-type ApplicationRow = { id:number; application_code:string; status:string; customer?:{name?:string;email?:string;mobile?:string}; service?:{name?:string}; partner?:{business_name?:string;email?:string} };
+type ApplicationRow = { id:number; application_code:string; status:string; customer?:{name?:string;email?:string;mobile?:string}; service?:{name?:string}; partner?:{business_name?:string;email?:string}; assigned_rm?:{name?:string;email?:string}; field_agent?:{name?:string;email?:string} };
+type ApplicationStatusRow = { id:number; from_status?:string|null; to_status:string; reason?:string|null; changed_by?:string|null; created_at?:string|null };
 type ApplicationCommunicationRow = { id:number; channel:string; recipient_type:string; recipient_name?:string|null; destination?:string|null; subject?:string|null; status:string; body?:string|null; sent_by?:string|null; sent_at?:string|null; created_at?:string|null };
 
 const fallbackFolders: Array<{key:string;label:string;unreadCount?:number}> = [{key:"INBOX",label:"Inbox"},{key:"INBOX.Sent",label:"Sent"},{key:"INBOX.Drafts",label:"Drafts"},{key:"INBOX.Spam",label:"Spam"},{key:"INBOX.Trash",label:"Trash"}];
@@ -58,6 +59,7 @@ export default function MailboxPage() {
   const [communicationType,setCommunicationType] = React.useState<"general"|"status_update"|"document_request">("general");
   const [requestedDocuments,setRequestedDocuments] = React.useState("");
   const [applicationCommunications,setApplicationCommunications] = React.useState<ApplicationCommunicationRow[]>([]);
+  const [applicationStatusHistory,setApplicationStatusHistory] = React.useState<ApplicationStatusRow[]>([]);
   const [newStatus,setNewStatus] = React.useState("");
   const [loadingCommunications,setLoadingCommunications] = React.useState(false);
   const [mailboxUserId,setMailboxUserId] = React.useState("");
@@ -84,10 +86,10 @@ export default function MailboxPage() {
   }, []);
 
   const loadApplicationCommunications = React.useCallback(async(id:string) => {
-    if (!id) { setApplicationCommunications([]); return; }
+    if (!id) { setApplicationCommunications([]); setApplicationStatusHistory([]); return; }
     setLoadingCommunications(true);
-    try { const r = await api<{data:ApplicationCommunicationRow[]}>("/applications/"+id+"/communications"); setApplicationCommunications(r.data ?? []); }
-    catch(e) { setApplicationCommunications([]); toast.error(e instanceof Error ? e.message : "Could not load lead communication history"); }
+    try { const r = await api<{data:ApplicationCommunicationRow[];status_history?:ApplicationStatusRow[]}>("/applications/"+id+"/communications"); setApplicationCommunications(r.data ?? []); setApplicationStatusHistory(r.status_history ?? []); }
+    catch(e) { setApplicationCommunications([]); setApplicationStatusHistory([]); toast.error(e instanceof Error ? e.message : "Could not load lead communication history"); }
     finally { setLoadingCommunications(false); }
   }, []);
 
