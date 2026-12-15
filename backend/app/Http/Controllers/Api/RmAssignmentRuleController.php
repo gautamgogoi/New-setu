@@ -18,7 +18,6 @@ class RmAssignmentRuleController
         $this->authorize($request, 'applications.assign');
 
         $categories = DB::table('service_categories')
-            ->whereNull('deleted_at')
             ->orderBy('name')
             ->get(['id', 'name']);
 
