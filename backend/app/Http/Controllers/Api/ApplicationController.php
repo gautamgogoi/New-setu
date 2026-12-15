@@ -906,6 +906,83 @@ class ApplicationController
         return response()->json(['data' => $rows, 'status_history' => $statusHistory]);
     }
 
+
+    public function documentRequests(Request $request, int $id): JsonResponse
+    {
+        $this->authorize($request, 'applications.view');
+        $application = Application::find($id);
+        if (! $application) {
+            return response()->json(['message' => 'Application not found.'], 404);
+        }
+        $this->authorizeRecord($request, $application);
+
+        if (! Schema::hasTable('application_document_requests')) {
+            return response()->json(['data' => []]);
+        }
+
+        $rows = DB::table('application_document_requests as r')
+            ->leftJoin('users as u', 'u.id', '=', 'r.requested_by')
+            ->leftJoin('application_documents as d', 'd.id', '=', 'r.uploaded_document_id')
+            ->where('r.application_id', $application->id)
+            ->orderByDesc('r.id')
+            ->get([
+                'r.id', 'r.requested_from', 'r.document_name', 'r.instructions',
+                'r.status', 'r.requested_at', 'r.fulfilled_at', 'r.uploaded_document_id',
+                'u.name as requested_by', 'd.original_name as uploaded_file_name',
+            ]);
+
+        return response()->json(['data' => $rows]);
+    }
+
+    public function updateDocumentRequestStatus(Request $request, int $id, int $requestId): JsonResponse
+    {
+        $this->authorize($request, 'applications.edit');
+        $application = Application::find($id);
+        if (! $application) {
+            return response()->json(['message' => 'Application not found.'], 404);
+        }
+        $this->authorizeRecord($request, $application);
+
+        if (! Schema::hasTable('application_document_requests')) {
+            return response()->json(['message' => 'Document request tracking is awaiting its database migration.'], 503);
+        }
+
+        $data = $request->validate([
+            'status' => ['required', 'in:requested,received,verified,rejected'],
+            'uploaded_document_id' => ['nullable', 'integer', 'exists:application_documents,id'],
+        ]);
+
+        $row = DB::table('application_document_requests')
+            ->where('id', $requestId)
+            ->where('application_id', $application->id)
+            ->first();
+
+        if (! $row) {
+            return response()->json(['message' => 'Document request not found.'], 404);
+        }
+
+        if (! empty($data['uploaded_document_id'])) {
+            $belongs = ApplicationDocument::where('id', $data['uploaded_document_id'])
+                ->where('application_id', $application->id)
+                ->exists();
+            if (! $belongs) {
+                return response()->json(['message' => 'The selected uploaded file does not belong to this application.'], 422);
+            }
+        }
+
+        DB::table('application_document_requests')
+            ->where('id', $requestId)
+            ->where('application_id', $application->id)
+            ->update([
+                'status' => $data['status'],
+                'uploaded_document_id' => $data['uploaded_document_id'] ?? $row->uploaded_document_id,
+                'fulfilled_at' => in_array($data['status'], ['received', 'verified'], true) ? now() : null,
+                'updated_at' => now(),
+            ]);
+
+        return response()->json(['message' => 'Document request status updated.']);
+    }
+
     public function recordDisbursement(Request $request, int $id): JsonResponse
     {
         $this->authorize($request, 'applications.disbursement');
