@@ -271,7 +271,7 @@ class ApplicationController
             }
         }
 
-        $serviceCharge = $product?->partner_service_charge ?? $service->partner_service_charge;
+        $assignedRm = $this->resolveProductCategoryRm($service, $product);\n\n        $serviceCharge = $product?->partner_service_charge ?? $service->partner_service_charge;
         $customerPrice = $product?->customer_price ?? $service->customer_price;
 
         $wallet = $this->walletService->wallet('partner', $partner->id, 'main');
@@ -283,7 +283,7 @@ class ApplicationController
             ], 422);
         }
 
-        $application = DB::transaction(function () use ($data, $request, $partner, $service, $product, $serviceCharge, $customerPrice, $wallet, $communicationTarget, $formVersion) {
+        $application = DB::transaction(function () use ($data, $request, $partner, $service, $product, $serviceCharge, $customerPrice, $wallet, $communicationTarget, $formVersion, $assignedRm) {
             $customer = Customer::updateOrCreate(
                 ['mobile' => $data['customer']['mobile']],
                 [
