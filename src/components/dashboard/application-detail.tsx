@@ -72,6 +72,9 @@ export function ApplicationDetail({
   const rms = useResource<{ data: { id: number; name?: string }[] }>(
     applicationId ? "/rms?per_page=50" : null,
   );
+  const transferHistory = useResource<{ data: { id:number; reason:string; created_at:string; from_rm?:string|null; to_rm:string; transferred_by?:string|null }[] }>(
+    applicationId ? `/applications/${applicationId}/rm-transfer-history` : null,
+  );
 
   const [busy, setBusy] = React.useState(false);
   const [statusOpen, setStatusOpen] = React.useState(false);
@@ -80,6 +83,9 @@ export function ApplicationDetail({
   const [remarkText, setRemarkText] = React.useState("");
   const [assignOpen, setAssignOpen] = React.useState(false);
   const [assignTo, setAssignTo] = React.useState("");
+  const [transferOpen, setTransferOpen] = React.useState(false);
+  const [transferTo, setTransferTo] = React.useState("");
+  const [transferReason, setTransferReason] = React.useState("");
   const [docAction, setDocAction] = React.useState<{ id: number | string; result: "verified" | "rejected" } | null>(
     null,
   );
@@ -353,6 +359,9 @@ export function ApplicationDetail({
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setAssignOpen(true)}>
                   Assign RM
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => { setTransferTo(""); setTransferReason(""); setTransferOpen(true); }}>
+                  Transfer RM
                 </Button>
                 {showDisbursement ? (
                   <Button size="sm" onClick={() => setDisburseOpen(true)}>
