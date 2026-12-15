@@ -180,6 +180,33 @@ export function ApplicationDetail({
     }
   };
 
+
+  const transferLead = async () => {
+    if (!applicationId || !transferTo || transferReason.trim().length < 5) {
+      toast.error("Select a receiving RM and provide a transfer reason (at least 5 characters).");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/applications/${applicationId}/transfer-rm`, {
+        method: "POST",
+        body: { relationship_manager_id: Number(transferTo), reason: transferReason.trim() },
+      });
+      toast.success("Lead transferred and both RMs notified");
+      setTransferOpen(false);
+      setTransferTo("");
+      setTransferReason("");
+      await refresh();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not transfer lead";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const verifyDocument = async () => {
     if (!applicationId || !docAction) return;
     setBusy(true);
@@ -702,6 +729,39 @@ export function ApplicationDetail({
               <Button onClick={() => void assign()} disabled={busy}>
                 {busy ? "Assigning…" : "Assign"}
               </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+
+      <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Transfer lead to another RM</DialogTitle>
+            <DialogDescription>The new RM will become the lead owner. Both RMs will receive an in-app notification, and the transfer will be recorded in the audit history.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <Field label="Receiving relationship manager" htmlFor="transfer-rm-select" required>
+              <Select value={transferTo} onValueChange={setTransferTo}>
+                <SelectTrigger id="transfer-rm-select" className="h-11 w-full">
+                  <SelectValue placeholder="Select new RM" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(rms.data?.data ?? []).map((rm) => (
+                    <SelectItem key={rm.id} value={String(rm.id)}>
+                      {rm.name ?? `RM #${rm.id}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field label="Transfer reason" htmlFor="transfer-reason" required>
+              <Textarea id="transfer-reason" value={transferReason} onChange={(e) => setTransferReason(e.target.value)} placeholder="Explain why this lead is being transferred…" className="min-h-24 text-base" />
+            </Field>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setTransferOpen(false)} disabled={busy}>Cancel</Button>
+              <Button onClick={() => void transferLead()} disabled={busy || !transferTo || transferReason.trim().length < 5}>{busy ? "Transferring…" : "Confirm transfer"}</Button>
             </DialogFooter>
           </div>
         </DialogContent>
