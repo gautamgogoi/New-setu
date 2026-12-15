@@ -19,8 +19,9 @@ type MessageResponse = { data?: MailMessage[] };
 type DetailResponse = { data?: { message?: MailMessage; body?: { text?: string; html?: string; [key: string]: unknown } } };
 type ReplyRef = { kind: "reply" | "forward"; uid: number; folder: string };
 type MailboxMapping = { user_id: number; email_address: string; name: string; is_active: boolean };
+type ApplicationRow = { id:number; application_code:string; status:string; customer?:{name?:string;email?:string;mobile?:string}; service?:{name?:string}; partner?:{business_name?:string;email?:string} };
 
-const fallbackFolders = [{key:"INBOX",label:"Inbox"},{key:"INBOX.Sent",label:"Sent"},{key:"INBOX.Drafts",label:"Drafts"},{key:"INBOX.Spam",label:"Spam"},{key:"INBOX.Trash",label:"Trash"}];
+const fallbackFolders: Array<{key:string;label:string;unreadCount?:number}> = [{key:"INBOX",label:"Inbox"},{key:"INBOX.Sent",label:"Sent"},{key:"INBOX.Drafts",label:"Drafts"},{key:"INBOX.Spam",label:"Spam"},{key:"INBOX.Trash",label:"Trash"}];
 const addressText = (value: unknown): string => {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(addressText).join(", ");
@@ -51,6 +52,10 @@ export default function MailboxPage() {
   const [folder,setFolder] = React.useState("INBOX");
   const [folders,setFolders] = React.useState<MailFolder[]>([]);
   const [availableMailboxes,setAvailableMailboxes] = React.useState<MailboxMapping[]>([]);
+  const [applications,setApplications] = React.useState<ApplicationRow[]>([]);
+  const [applicationId,setApplicationId] = React.useState("");
+  const [communicationType,setCommunicationType] = React.useState<"general"|"status_update"|"document_request">("general");
+  const [requestedDocuments,setRequestedDocuments] = React.useState("");
   const [mailboxUserId,setMailboxUserId] = React.useState("");
   const [messages,setMessages] = React.useState<MailMessage[]>([]);
   const [selected,setSelected] = React.useState<MailMessage|null>(null);
@@ -139,11 +144,12 @@ export default function MailboxPage() {
     try {
       const encoded = await Promise.all(attachments.map(async file=>({filename:file.name,content:await fileAsBase64(file),contentType:file.type||"application/octet-stream",encoding:"base64"})));
       const payload:Record<string,unknown> = {to:recipients,cc:cc.split(/[;,]/).map(x=>x.trim()).filter(Boolean),subject,text:body,attachments:encoded};
+      if (applicationId) { payload.application_id=Number(applicationId); payload.communication_type=communicationType; if(communicationType==="document_request") payload.requested_documents=requestedDocuments.split(/[,\\n]/).map(x=>x.trim()).filter(Boolean); }
       if (replyRef) payload[replyRef.kind==="reply"?"inReplyTo":"forwardOf"] = {uid:replyRef.uid,folder:replyRef.folder};
       if (isSuperAdmin && mailboxUserId) payload.mailbox_user_id = Number(mailboxUserId);
       await api("/mailbox/messages",{method:"POST",body:payload});
-      toast.success("Message accepted for delivery");
-      setCompose(false);setTo("");setCc("");setSubject("");setBody("");setAttachments([]);setReplyRef(null);
+      toast.success(applicationId ? "Email sent and recorded in the application communication history." : "Message accepted for delivery");
+      setCompose(false);setTo("");setCc("");setSubject("");setBody("");setAttachments([]);setReplyRef(null);setApplicationId("");setCommunicationType("general");setRequestedDocuments("");
       if (folder.toLowerCase().includes("sent")) void loadMessages(folder);
     } catch(e) { toast.error(e instanceof Error?e.message:"Message could not be sent"); }
     finally { setSending(false); }
@@ -162,9 +168,9 @@ export default function MailboxPage() {
     <PageHeader title="Official Mailbox" description={activeEmail+" · "+(isSuperAdmin && activeMailbox ? "Super Admin mailbox access" : "Your private SetuServe business email")} actions={<div className="flex gap-2"><Button variant="outline" size="icon" onClick={()=>setDark(v=>!v)} aria-label="Toggle theme">{dark?<Sun className="size-4"/>:<Moon className="size-4"/>}</Button><Button variant="outline" size="icon" onClick={()=>{void loadFolders();void loadMessages(folder);}} aria-label="Refresh"><RefreshCw className="size-4"/></Button><Button onClick={()=>{setReplyRef(null);setAttachments([]);setCompose(true);}}><PenSquare className="mr-2 size-4"/>Compose</Button></div>}/>
     {error?<ErrorBanner message={error} onRetry={()=>void loadMessages(folder)}/>:null}
     {isSuperAdmin && availableMailboxes.length ? <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3"><span className="text-sm font-medium">Open mailbox:</span><select className="h-10 min-w-[260px] rounded-md border bg-background px-3 text-sm" value={mailboxUserId} onChange={e=>setMailboxUserId(e.target.value)}>{availableMailboxes.map(m=><option key={m.user_id} value={m.user_id}>{m.name} · {m.email_address}</option>)}</select><Badge variant="secondary">Super Admin</Badge></div> : null}
-    <Card className={cn("overflow-hidden border shadow-sm",dark&&"bg-slate-950 text-slate-100")}>
-      <div className="grid min-h-[650px] grid-cols-1 md:grid-cols-[205px_minmax(280px,350px)_minmax(0,1fr)]">
-        <aside className={cn("border-r p-3",dark&&"border-slate-800",!mobileList&&"hidden md:block")}>
+    <Card className={cn("overflow-hidden rounded-2xl border border-slate-200/80 shadow-lg shadow-slate-200/40",dark&&"bg-slate-950 text-slate-100")}>
+      <div className="grid min-h-[720px] grid-cols-1 bg-white md:grid-cols-[220px_minmax(300px,370px)_minmax(0,1fr)]">
+        <aside className={cn("border-r bg-slate-50/80 p-4",dark&&"border-slate-800 dark:bg-slate-950",!mobileList&&"hidden md:block")}>
           <Button className="mb-4 w-full" onClick={()=>{setReplyRef(null);setAttachments([]);setCompose(true);}}><PenSquare className="mr-2 size-4"/>Compose email</Button>
           <div className="space-y-1">{folderOptions.map(item=>{
             const current=item.key.toUpperCase()===folder.toUpperCase();
@@ -174,27 +180,27 @@ export default function MailboxPage() {
           })}</div>
           <div className="mt-8 rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground dark:bg-slate-900"><div className="mb-1 font-semibold text-foreground dark:text-slate-100">Mailbox privacy</div>Signed in as {email}. Employees can access only their assigned mailbox.</div>
         </aside>
-        <section className={cn("min-w-0 border-r",dark&&"border-slate-800",!mobileList&&"hidden md:block")}>
-          <div className="border-b p-3 dark:border-slate-800"><div className="mb-3 flex items-center justify-between"><div className="font-semibold">{folderOptions.find(f=>f.key===folder)?.label??folder}</div><Badge variant="secondary">{visible.length}</Badge></div><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground"/><Input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search this folder" className="pl-9"/></div></div>
+        <section className={cn("min-w-0 border-r bg-white",dark&&"border-slate-800 dark:bg-slate-950",!mobileList&&"hidden md:block")}>
+          <div className="border-b bg-white p-4 dark:border-slate-800 dark:bg-slate-950"><div className="mb-3 flex items-center justify-between"><div className="font-semibold">{folderOptions.find(f=>f.key===folder)?.label??folder}</div><Badge variant="secondary">{visible.length}</Badge></div><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground"/><Input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search this folder" className="pl-9"/></div></div>
           <div className="max-h-[590px] overflow-y-auto">{loading?<div className="space-y-3 p-4">{Array.from({length:7}).map((_,i)=><div key={i} className="h-16 animate-pulse rounded-lg bg-muted"/>)}</div>:null}
             {!loading&&visible.length===0?<EmptyState title="No messages" description="Messages in this folder will appear here."/>:null}
             {!loading&&visible.map((m,i)=><button key={uidOf(m)||i} onClick={()=>void openMessage(m)} className={cn("w-full border-b px-4 py-3 text-left transition hover:bg-muted/60 dark:border-slate-800 dark:hover:bg-slate-900",selected&&uidOf(selected)===uidOf(m)&&"bg-primary/5",!isSeen(m)&&"bg-muted/30 dark:bg-slate-900/40")}><div className="flex items-center gap-2"><span className={cn("size-2 rounded-full",!isSeen(m)?"bg-primary":"bg-transparent")}/><span className={cn("min-w-0 flex-1 truncate text-sm",!isSeen(m)&&"font-semibold")}>{addressText(m.from)||"Unknown sender"}</span><span className="text-[11px] text-muted-foreground">{String(m.date??"").slice(0,16)}</span></div><div className={cn("mt-1 truncate text-sm",!isSeen(m)&&"font-semibold")}>{String(m.subject??"(No subject)")}</div><p className="mt-1 truncate text-xs text-muted-foreground">{String(m.snippet??m.preview??"")}</p></button>)}
           </div>
         </section>
-        <section className={cn("min-w-0",mobileList&&"hidden md:block")}>
+        <section className={cn("min-w-0 bg-white",dark&&"dark:bg-slate-950",mobileList&&"hidden md:block")}>
           {!selected?<div className="flex h-full min-h-[500px] flex-col items-center justify-center p-8 text-center text-muted-foreground"><div className="mb-4 grid size-16 place-items-center rounded-2xl bg-muted"><Mail className="size-7"/></div><div className="font-semibold text-foreground dark:text-slate-100">Select an email to read</div><p className="mt-1 max-w-xs text-sm">Choose a message to view its contents and reply.</p></div>:<div className="p-4 sm:p-6">
             <div className="mb-4 flex items-center gap-2 md:hidden"><Button variant="ghost" size="icon" onClick={()=>setMobileList(true)}><ArrowLeft className="size-4"/></Button><span className="font-semibold">Message</span></div>
-            <h2 className="text-xl font-semibold">{String(selected.subject??"(No subject)")}</h2>
+            <h2 className="text-2xl font-semibold tracking-tight">{String(selected.subject??"(No subject)")}</h2>
             <div className="mt-4 flex flex-wrap items-start justify-between gap-3 border-b pb-4 dark:border-slate-800"><div className="min-w-0"><div className="font-medium">{addressText(selected.from)}</div><div className="text-xs text-muted-foreground">To: {addressText(selected.to)||activeEmail}</div></div><div className="text-xs text-muted-foreground">{String(selected.date??"")}</div></div>
-            <div className="my-4 flex flex-wrap gap-2"><Button variant="outline" size="sm" onClick={()=>startReply("reply")}><Reply className="mr-2 size-4"/>Reply</Button><Button variant="outline" size="sm" onClick={()=>startReply("replyAll")}><ReplyAll className="mr-2 size-4"/>Reply all</Button><Button variant="outline" size="sm" onClick={()=>startReply("forward")}><Forward className="mr-2 size-4"/>Forward</Button></div>
-            {detailLoading?<div className="h-48 animate-pulse rounded-lg bg-muted"/>:<div className="min-h-56 whitespace-pre-wrap break-words text-sm leading-7">{messageBody}</div>}
+            <div className="my-5 flex flex-wrap gap-2 border-b pb-4 dark:border-slate-800"><Button variant="outline" size="sm" onClick={()=>startReply("reply")}><Reply className="mr-2 size-4"/>Reply</Button><Button variant="outline" size="sm" onClick={()=>startReply("replyAll")}><ReplyAll className="mr-2 size-4"/>Reply all</Button><Button variant="outline" size="sm" onClick={()=>startReply("forward")}><Forward className="mr-2 size-4"/>Forward</Button></div>
+            {detailLoading?<div className="h-48 animate-pulse rounded-lg bg-muted"/>:<div className="min-h-56 rounded-xl bg-slate-50/80 p-5 whitespace-pre-wrap break-words text-sm leading-7 dark:bg-slate-900">{messageBody}</div>}
           </div>}
         </section>
       </div>
     </Card>
     {compose?<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Compose email"><form onSubmit={sendMessage} className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-background shadow-2xl sm:rounded-2xl">
       <div className="flex items-center justify-between border-b px-5 py-4"><div className="font-semibold">New message</div><Button type="button" variant="ghost" size="icon" onClick={()=>setCompose(false)}><X className="size-4"/></Button></div>
-      <div className="space-y-3 overflow-y-auto p-5"><Input value={to} onChange={e=>setTo(e.target.value)} placeholder="To (email addresses separated by commas)"/><Input value={cc} onChange={e=>setCc(e.target.value)} placeholder="Cc (optional)"/><Input value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Subject"/><Textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="Write your message…" className="min-h-64 resize-y"/><div className="space-y-2"><label className="text-sm font-medium">Attachments</label><Input type="file" multiple onChange={e=>setAttachments(Array.from(e.target.files??[]))}/>{attachments.length?<p className="text-xs text-muted-foreground">{attachments.length} file(s): {attachments.map(f=>f.name).join(", ")}</p>:null}</div></div>
+      <div className="space-y-3 overflow-y-auto p-5"><div className="rounded-xl border bg-slate-50/70 p-3 dark:bg-slate-900"><div className="mb-2 text-sm font-semibold">Link to an application (optional)</div><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={applicationId} onChange={e=>{const id=e.target.value;setApplicationId(id);const app=applications.find(a=>String(a.id)===id);if(app){setTo(app.customer?.email??app.partner?.email??"");setSubject("Application "+app.application_code+" — "+(communicationType==="document_request"?"Documents required":communicationType==="status_update"?"Status update":"Message from SetuServe"));setBody("Hello "+(app.customer?.name??"Customer")+",\\n\\nRegarding your application "+app.application_code+" ("+(app.service?.name??"service")+"), current status: "+app.status+".\\n\\n");}}}><option value="">No application selected</option>{applications.map(a=><option key={a.id} value={a.id}>{a.application_code} · {a.customer?.name??"Customer"} · {a.status}</option>)}</select><div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={communicationType} onChange={e=>setCommunicationType(e.target.value as "general"|"status_update"|"document_request")}><option value="general">General application email</option><option value="status_update">Application status update</option><option value="document_request">Request documents</option></select>{communicationType==="document_request"?<Input value={requestedDocuments} onChange={e=>setRequestedDocuments(e.target.value)} placeholder="Documents needed (comma separated)"/>:null}</div><p className="mt-2 text-xs text-muted-foreground">The sent email will be added to this application’s communication history.</p></div><Input value={to} onChange={e=>setTo(e.target.value)} placeholder="To (email addresses separated by commas)"/><Input value={cc} onChange={e=>setCc(e.target.value)} placeholder="Cc (optional)"/><Input value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Subject"/><Textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="Write your message…" className="min-h-64 resize-y"/><div className="space-y-2 rounded-xl border border-dashed p-4"><label className="text-sm font-semibold">Attach documents</label><input type="file" multiple onChange={e=>setAttachments(Array.from(e.target.files??[]))} className="block w-full cursor-pointer text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2 file:font-medium file:text-primary-foreground"/>{attachments.length?<div className="flex flex-wrap gap-2">{attachments.map((file,i)=><span key={i} className="rounded-lg bg-muted px-3 py-1.5 text-xs">{file.name} · {(file.size/1024).toFixed(0)} KB</span>)}</div>:<p className="text-xs text-muted-foreground">Select one or more files to include with your email (up to 10 files).</p>}</div></div>
       <div className="flex justify-between border-t p-4"><span className="self-center text-xs text-muted-foreground">Sending from {activeEmail}</span><Button type="submit" disabled={sending}><Send className="mr-2 size-4"/>{sending?"Sending…":"Send email"}</Button></div>
     </form></div>:null}
   </div>;
