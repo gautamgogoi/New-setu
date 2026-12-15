@@ -296,7 +296,7 @@ function NotificationBell() {
           <div className="max-h-80 overflow-y-auto">
             {items.slice(0, 20).map((n) => (
               <div key={String(n.id)} className="border-b px-3 py-2 last:border-0">
-                <p className="text-sm font-medium">{n.title ?? "Update"}</p>
+                <p className="text-sm font-medium">{n.title ?? n.subject ?? "Update"}</p>
                 {n.message ? (
                   <p className="mt-0.5 text-xs text-muted-foreground">{n.message}</p>
                 ) : null}
