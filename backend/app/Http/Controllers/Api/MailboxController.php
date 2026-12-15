@@ -28,7 +28,7 @@ class MailboxController extends Controller {
  public function send(Request $r): JsonResponse {
   $m=$this->mapping($r);
   $d=$r->validate([
-   'to'=>['required','array','min:1','max:10'],'to.*'=>['required','email','max:254'],
+   'to'=>['nullable','array','min:1','max:10','required_without:application_id'],'to.*'=>['required','email','max:254'],
    'cc'=>['nullable','array','max:10'],'cc.*'=>['email','max:254'],
    'bcc'=>['nullable','array','max:10'],'bcc.*'=>['email','max:254'],
    'subject'=>['required','string','max:250'],'text'=>['nullable','string','max:30000'],'html'=>['nullable','string','max:50000'],
@@ -46,9 +46,26 @@ class MailboxController extends Controller {
   if (!empty($d['application_id'])) {
    $application = Application::with(['customer','partner','assignedRm.user','fieldAgent.user'])->findOrFail($d['application_id']);
    $this->authorizeApplicationCommunication($r, $application);
-   $allowed = array_filter([$application->customer?->email, $application->partner?->email, $application->assignedRm?->user?->email, $application->fieldAgent?->user?->email]);
-   $allRecipients = array_merge($d['to'], $d['cc'] ?? [], $d['bcc'] ?? []);
-   if (!$allowed || array_diff(array_map('strtolower', $allRecipients), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, all To, Cc and Bcc recipients must be saved participants on this application.']);
+
+   // Route application email from the applicant's recorded communication consent.
+   if (!$application->communication_confirmed_at || !in_array($application->communication_target, ['customer','partner'], true)) {
+    throw ValidationException::withMessages(['application_id'=>'This application has no recorded customer/DSA communication preference. Obtain and record consent before sending lead email.']);
+   }
+   $primaryEmail = $application->communication_target === 'partner'
+    ? $application->partner?->email
+    : $application->customer?->email;
+   if (!$primaryEmail || !filter_var($primaryEmail, FILTER_VALIDATE_EMAIL)) {
+    throw ValidationException::withMessages(['application_id'=>'The consent-selected contact does not have a valid saved email address. Update the application contact details before sending.']);
+   }
+   $participantEmails = array_values(array_unique(array_filter([
+    $application->customer?->email,
+    $application->partner?->email,
+    $application->assignedRm?->user?->email,
+    $application->fieldAgent?->user?->email,
+   ], fn ($email) => is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL))));
+   $d['to'] = [$primaryEmail];
+   $d['cc'] = array_values(array_filter($participantEmails, fn ($email) => strcasecmp($email, $primaryEmail) !== 0));
+   $d['bcc'] = [];
    if (($d['communication_type'] ?? 'general') === 'document_request') {
     $requested = $d['requested_documents'] ?? [];
     if (!$requested) throw ValidationException::withMessages(['requested_documents'=>'Add at least one document to request.']);
@@ -57,8 +74,9 @@ class MailboxController extends Controller {
   }
   if(!empty($d['inReplyTo']) && !empty($d['forwardOf'])) throw ValidationException::withMessages(['inReplyTo'=>'A message cannot be both a reply and a forward.']);
   return $this->proxy(function()use($m,$d,$r,$application){
-   $p=['to'=>array_values(array_unique($d['to'])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject'])];
+   $p=['to'=>array_values(array_unique($d['to'] ?? [])),'displayName'=>$r->user()->name,'subject'=>trim($d['subject'])];
    foreach(['cc','bcc','text','html','attachments','inReplyTo','forwardOf'] as $key) if(!empty($d[$key])) $p[$key]=$d[$key];
+   if (empty($p['to'])) throw ValidationException::withMessages(['to'=>'Add at least one recipient.']);
    $communication = null;
    if ($application) {
     $recipientsLower = array_map('strtolower', $p['to']);
