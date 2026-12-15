@@ -412,7 +412,13 @@ class ApplicationController
             return $application;
         });
 
-        $this->communicationService->notifyAssignedRm($application);
+        try {
+            $this->communicationService->notifyAssignedRm($application);
+        } catch (\Throwable $e) {
+            // A mail-provider outage must never make a committed application
+            // look like a failed submission or cause a duplicate wallet debit.
+            report($e);
+        }
 
         return response()->json([
             'application' => $this->summary($application->fresh(['customer', 'service'])),
