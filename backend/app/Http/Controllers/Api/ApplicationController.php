@@ -41,7 +41,7 @@ class ApplicationController
         $this->authorize($request, 'applications.view');
 
         $user = $request->user();
-        $query = Application::with(['customer', 'service', 'product', 'partner', 'assignedRm'])
+        $query = Application::with(['customer', 'service', 'product', 'partner', 'assignedRm.user', 'fieldAgent.user'])
             ->orderByDesc('id');
 
         $this->scopeToUser($query, $user);
@@ -896,7 +896,14 @@ class ApplicationController
             'created_at' => $c->created_at?->toIso8601String(),
         ])->all();
 
-        return response()->json(['data' => $rows]);
+        $statusHistory = DB::table('application_status_history as h')
+            ->leftJoin('users as u', 'u.id', '=', 'h.changed_by')
+            ->where('h.application_id', $application->id)
+            ->orderByDesc('h.id')
+            ->limit(100)
+            ->get(['h.id', 'h.from_status', 'h.to_status', 'h.reason', 'h.created_at', 'u.name as changed_by']);
+
+        return response()->json(['data' => $rows, 'status_history' => $statusHistory]);
     }
 
     public function recordDisbursement(Request $request, int $id): JsonResponse
@@ -1045,7 +1052,14 @@ class ApplicationController
             'assigned_rm_id' => $application->assigned_rm_id,
             'assigned_rm' => $application->relationLoaded('assignedRm') && $application->assignedRm ? [
                 'id' => $application->assignedRm->id,
+                'user_id' => $application->assignedRm->user_id,
                 'name' => $application->assignedRm->user?->name ?? $application->assignedRm->rm_code,
+                'email' => $application->assignedRm->user?->email,
+            ] : null,
+            'field_agent' => $application->relationLoaded('fieldAgent') && $application->fieldAgent ? [
+                'id' => $application->fieldAgent->id,
+                'name' => $application->fieldAgent->user?->name ?? $application->fieldAgent->agent_code,
+                'email' => $application->fieldAgent->user?->email,
             ] : null,
             'communication_target' => $application->communication_target,
             'communication_confirmed_at' => $application->communication_confirmed_at?->toIso8601String(),
