@@ -42,9 +42,9 @@ class MailboxController extends Controller {
   if(empty($d['text']) && empty($d['html'])) throw ValidationException::withMessages(['text'=>'A plain-text or HTML message body is required.']);
   $application = null;
   if (!empty($d['application_id'])) {
-   $application = Application::with(['customer','partner'])->findOrFail($d['application_id']);
+   $application = Application::with(['customer','partner','assignedRm.user','fieldAgent.user'])->findOrFail($d['application_id']);
    $this->authorizeApplicationCommunication($r, $application);
-   $allowed = array_filter([$application->customer?->email, $application->partner?->email]);
+   $allowed = array_filter([$application->customer?->email, $application->partner?->email, $application->assignedRm?->user?->email, $application->fieldAgent?->user?->email]);
    if (!$allowed || !array_intersect(array_map('strtolower', $d['to']), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, choose the customer or partner email address saved on this application.']);
    if (($d['communication_type'] ?? 'general') === 'document_request') {
     $requested = $d['requested_documents'] ?? [];
@@ -58,12 +58,13 @@ class MailboxController extends Controller {
    foreach(['cc','bcc','text','html','attachments','inReplyTo','forwardOf'] as $key) if(!empty($d[$key])) $p[$key]=$d[$key];
    $communication = null;
    if ($application) {
-    $recipientType = $application->customer && in_array(strtolower((string)$application->customer->email), array_map('strtolower',$p['to']), true) ? 'customer' : 'partner';
+    $recipientsLower = array_map('strtolower', $p['to']);
+    $recipientType = $application->customer && in_array(strtolower((string)$application->customer->email), $recipientsLower, true) ? 'customer' : ($application->partner && in_array(strtolower((string)$application->partner->email), $recipientsLower, true) ? 'partner' : ($application->assignedRm?->user && in_array(strtolower((string)$application->assignedRm->user->email), $recipientsLower, true) ? 'rm' : 'field_agent'));
     $communication = ApplicationCommunication::create([
      'application_id'=>$application->id,
      'channel'=>'email',
      'recipient_type'=>$recipientType,
-     'recipient_name'=>$recipientType==='customer' ? $application->customer?->name : $application->partner?->business_name,
+     'recipient_name'=>match($recipientType) { 'customer' => $application->customer?->name, 'partner' => $application->partner?->business_name, 'rm' => $application->assignedRm?->user?->name, default => $application->fieldAgent?->user?->name },
      'destination'=>implode(', ',$p['to']),
      'subject'=>$p['subject'],
      'body'=>$p['text']??strip_tags($p['html']??''),
