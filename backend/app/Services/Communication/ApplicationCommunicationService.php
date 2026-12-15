@@ -99,8 +99,8 @@ class ApplicationCommunicationService
 
     /**
      * Deliver the complete submitted application summary to its assigned RM.
-     * The email uses that RM's own authenticated mailbox; no uploaded document
-     * files or raw download URLs are attached to email.
+     * The email is sent through the configured SetuServe notification mailbox;
+     * uploaded document files and raw download URLs are never attached.
      */
     public function notifyAssignedRm(Application $application): void
     {
