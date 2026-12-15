@@ -607,7 +607,11 @@ class ApplicationController
     private function resolveProductCategoryRm(\App\Models\Service $service, ?\App\Models\Product $product, ?Partner $partner = null): ?\App\Models\RelationshipManager
     {
         if (! Schema::hasTable('rm_assignment_rules')) {
-            return null;
+            return $partner?->assigned_rm_id
+                ? \App\Models\RelationshipManager::whereKey($partner->assigned_rm_id)
+                    ->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))
+                    ->first()
+                : null;
         }
 
         $rule = null;
