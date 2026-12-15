@@ -172,6 +172,7 @@ function NotificationBell() {
   const [open, setOpen] = React.useState(false);
   const [soundEnabled, setSoundEnabled] = React.useState(false);
   const lastNotificationId = React.useRef<number | string | null>(null);
+  const lastMailUid = React.useRef<number | null>(null);
   const soundEnabledRef = React.useRef(false);
 
   const playAlert = React.useCallback(() => {
@@ -196,10 +197,19 @@ function NotificationBell() {
     } catch { /* Audio is optional and may be blocked by browser policy. */ }
   }, []);
 
+  React.useEffect(() => {
+    try {
+      const enabled = window.localStorage.getItem("setuserve_notification_sound") === "on";
+      soundEnabledRef.current = enabled;
+      setSoundEnabled(enabled);
+    } catch { /* Storage may be unavailable. */ }
+  }, []);
+
   const toggleSound = () => {
     const next = !soundEnabledRef.current;
     soundEnabledRef.current = next;
     setSoundEnabled(next);
+    try { window.localStorage.setItem("setuserve_notification_sound", next ? "on" : "off"); } catch { /* Storage may be unavailable. */ }
     if (next) playAlert();
   };
 
@@ -223,9 +233,19 @@ function NotificationBell() {
 
   React.useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(), 20000);
+    const pollMailbox = async () => {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const result = await api<{data?: {uid?:number;id?:number}[]}>("/mailbox/messages?folder=INBOX&page=1&per_page=1");
+        const latest = Number(result.data?.[0]?.uid ?? result.data?.[0]?.id ?? 0);
+        if (latest > 0 && lastMailUid.current !== null && latest !== lastMailUid.current) playAlert();
+        if (latest > 0) lastMailUid.current = latest;
+      } catch { /* Mailbox may not be provisioned for this employee. */ }
+    };
+    void pollMailbox();
+    const timer = window.setInterval(() => { void load(); void pollMailbox(); }, 20000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, playAlert]);
 
   const unread = items.filter((n) => !n.read_at).length;
 
