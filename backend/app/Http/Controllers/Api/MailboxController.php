@@ -194,7 +194,7 @@ class MailboxController extends Controller {
  }
  private function superAdmin(Request $r): void {
   $u=$r->user();
-  abort_unless($u && strtolower((string)$u->email)==='gautam@setuserve.com' && $u->hasRole('super_admin'),403,'Only the designated Super Admin can manage mail provider credentials.');
+  abort_unless($u && strtolower(trim((string)$u->email))==='gogoigautam33@gmail.com' && $u->hasRole('super_admin'),403,'Only the designated Super Admin can manage mail provider credentials.');
  }
  private function mapping(Request $r): object {
   $actor=$r->user();
