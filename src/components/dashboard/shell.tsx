@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Volume2,
+  VolumeX,
   LogOut,
   ShieldCheck,
   UserRound,
@@ -168,12 +170,50 @@ function NotificationBell() {
   const [items, setItems] = React.useState<NotificationItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState(false);
+  const [soundEnabled, setSoundEnabled] = React.useState(false);
+  const lastNotificationId = React.useRef<number | string | null>(null);
+  const soundEnabledRef = React.useRef(false);
+
+  const playAlert = React.useCallback(() => {
+    if (!soundEnabledRef.current || typeof window === "undefined") return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = new AudioContextClass();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(880, context.currentTime);
+      oscillator.frequency.setValueAtTime(660, context.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.32);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.34);
+      oscillator.onended = () => void context.close();
+    } catch { /* Audio is optional and may be blocked by browser policy. */ }
+  }, []);
+
+  const toggleSound = () => {
+    const next = !soundEnabledRef.current;
+    soundEnabledRef.current = next;
+    setSoundEnabled(next);
+    if (next) playAlert();
+  };
 
   const load = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await api<NotificationItem[] | { data: NotificationItem[] }>("/notifications");
-      setItems(Array.isArray(res) ? res : (res?.data ?? []));
+      const nextItems = Array.isArray(res) ? res : (res?.data ?? []);
+      const newest = nextItems[0]?.id ?? null;
+      if (lastNotificationId.current !== null && newest !== null && String(newest) !== String(lastNotificationId.current)) {
+        playAlert();
+      }
+      if (newest !== null) lastNotificationId.current = newest;
+      setItems(nextItems);
     } catch {
       setItems([]);
     } finally {
