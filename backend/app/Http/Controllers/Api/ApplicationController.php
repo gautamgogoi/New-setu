@@ -271,7 +271,9 @@ class ApplicationController
             }
         }
 
-        $assignedRm = $this->resolveProductCategoryRm($service, $product);\n\n        $serviceCharge = $product?->partner_service_charge ?? $service->partner_service_charge;
+        $assignedRm = $this->resolveProductCategoryRm($service, $product);
+
+        $serviceCharge = $product?->partner_service_charge ?? $service->partner_service_charge;
         $customerPrice = $product?->customer_price ?? $service->customer_price;
 
         $wallet = $this->walletService->wallet('partner', $partner->id, 'main');
@@ -326,6 +328,7 @@ class ApplicationController
                 'service_id' => $service->id,
                 'product_id' => $product?->id,
                 'partner_id' => $partner->id,
+                'assigned_rm_id' => $assignedRm?->id,
                 'field_agent_id' => $partner->field_agent_id,
                 'form_version_id' => $formVersion?->id,
                 'status' => 'NEW',
@@ -393,6 +396,28 @@ class ApplicationController
             );
 
             $application->forceFill(['wallet_transaction_id' => $transaction->id])->save();
+
+            if ($assignedRm) {
+                \\App\\Models\\ApplicationAssignment::create([
+                    'application_id' => $application->id,
+                    'assigned_to' => $assignedRm->user_id,
+                    'assigned_to_type' => 'rm',
+                    'assigned_by' => $request->user()->id,
+                    'note' => 'Automatically assigned by product/category RM rule.',
+                    'assigned_at' => now(),
+                ]);
+                \\App\\Models\\Notification::create([
+                    'template_key' => 'new_lead_assigned',
+                    'channel' => 'in_app',
+                    'user_id' => $assignedRm->user_id,
+                    'subject' => 'New lead assigned to you',
+                    'body' => 'Application '.$application->application_code.' has been assigned to you automatically.',
+                    'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'new_lead_assigned'],
+                    'status' => 'sent',
+                    'attempts' => 1,
+                    'sent_at' => now(),
+                ]);
+            }
 
             return $application;
         });
@@ -549,6 +574,145 @@ class ApplicationController
         });
 
         return response()->json(['message' => 'Application assigned.']);
+    }
+
+
+    /**
+     * Product rules take precedence over category rules. Unmatched leads stay
+     * unassigned for administrator review.
+     */
+    private function resolveProductCategoryRm(\\App\\Models\\Service $service, ?\\App\\Models\\Product $product): ?\\App\\Models\\RelationshipManager
+    {
+        $rule = null;
+
+        if ($product) {
+            $rule = DB::table('rm_assignment_rules')
+                ->where('scope_type', 'product')
+                ->where('scope_id', $product->id)
+                ->where('is_active', true)
+                ->first();
+        }
+
+        if (! $rule && $service->service_category_id) {
+            $rule = DB::table('rm_assignment_rules')
+                ->where('scope_type', 'category')
+                ->where('scope_id', $service->service_category_id)
+                ->where('is_active', true)
+                ->first();
+        }
+
+        return $rule
+            ? \\App\\Models\\RelationshipManager::whereKey($rule->relationship_manager_id)->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))->first()
+            : null;
+    }
+
+    public function transferToRm(Request $request, int $id): JsonResponse
+    {
+        $this->authorize($request, 'applications.assign');
+
+        if (! $request->user()->hasRole('super_admin', 'admin_staff')) {
+            abort(403, 'Only administrators can transfer an application between relationship managers.');
+        }
+
+        $data = $request->validate([
+            'relationship_manager_id' => ['required', 'integer'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        $application = Application::find($id);
+        if (! $application) {
+            return response()->json(['message' => 'Application not found.'], 404);
+        }
+
+        $rm = \\App\\Models\\RelationshipManager::with('user')->where('user_id', $data['relationship_manager_id'])->first();
+        if (! $rm || ! $rm->user || $rm->user->status === 'suspended') {
+            return response()->json(['message' => 'Select an active Relationship Manager.'], 422);
+        }
+
+        if ((int) $application->assigned_rm_id === (int) $rm->id) {
+            return response()->json(['message' => 'This lead is already assigned to the selected RM.'], 422);
+        }
+
+        $previousRmId = $application->assigned_rm_id;
+
+        DB::transaction(function () use ($application, $rm, $previousRmId, $data, $request) {
+            $application->forceFill(['assigned_rm_id' => $rm->id])->save();
+
+            \\App\\Models\\ApplicationAssignment::create([
+                'application_id' => $application->id,
+                'assigned_to' => $rm->user_id,
+                'assigned_to_type' => 'rm',
+                'assigned_by' => $request->user()->id,
+                'note' => 'Lead transfer: '.$data['reason'],
+                'assigned_at' => now(),
+            ]);
+
+            DB::table('application_rm_transfers')->insert([
+                'application_id' => $application->id,
+                'from_rm_id' => $previousRmId,
+                'to_rm_id' => $rm->id,
+                'transferred_by' => $request->user()->id,
+                'reason' => $data['reason'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            \\App\\Models\\Notification::create([
+                'template_key' => 'lead_transferred',
+                'channel' => 'in_app',
+                'user_id' => $rm->user_id,
+                'subject' => 'New lead assigned to you',
+                'body' => 'Application '.$application->application_code.' has been transferred to you. Reason: '.$data['reason'],
+                'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'lead_transferred'],
+                'status' => 'sent',
+                'attempts' => 1,
+                'sent_at' => now(),
+            ]);
+
+            if ($previousRmId) {
+                $previousUserId = \\App\\Models\\RelationshipManager::whereKey($previousRmId)->value('user_id');
+                if ($previousUserId) {
+                    \\App\\Models\\Notification::create([
+                        'template_key' => 'lead_transferred_out',
+                        'channel' => 'in_app',
+                        'user_id' => $previousUserId,
+                        'subject' => 'Lead transferred',
+                        'body' => 'Application '.$application->application_code.' has been transferred to another Relationship Manager.',
+                        'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'lead_transferred_out'],
+                        'status' => 'sent',
+                        'attempts' => 1,
+                        'sent_at' => now(),
+                    ]);
+                }
+            }
+        });
+
+        return response()->json([
+            'message' => 'Lead transferred successfully.',
+            'application' => $this->summary($application->fresh(['customer', 'service', 'product', 'assignedRm.user'])),
+        ]);
+    }
+
+    public function rmTransferHistory(Request $request, int $id): JsonResponse
+    {
+        $this->authorize($request, 'applications.view');
+        $application = Application::findOrFail($id);
+        $this->authorizeRecord($request, $application);
+
+        $history = DB::table('application_rm_transfers as t')
+            ->leftJoin('relationship_managers as old_rm', 'old_rm.id', '=', 't.from_rm_id')
+            ->join('relationship_managers as new_rm', 'new_rm.id', '=', 't.to_rm_id')
+            ->leftJoin('users as old_user', 'old_user.id', '=', 'old_rm.user_id')
+            ->join('users as new_user', 'new_user.id', '=', 'new_rm.user_id')
+            ->leftJoin('users as actor', 'actor.id', '=', 't.transferred_by')
+            ->where('t.application_id', $application->id)
+            ->orderByDesc('t.id')
+            ->get([
+                't.id', 't.reason', 't.created_at',
+                'old_user.name as from_rm', 'new_user.name as to_rm', 'actor.name as transferred_by',
+            ]);
+
+        return response()->json(['data' => $history]);
     }
 
     public function verifyDocument(Request $request, int $id, int $documentId): JsonResponse
