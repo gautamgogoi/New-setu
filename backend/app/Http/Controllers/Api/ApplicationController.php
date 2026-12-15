@@ -854,7 +854,6 @@ class ApplicationController
         $data = $request->validate([
             'channel' => ['required', 'in:email,whatsapp'],
             'recipient_type' => ['required', 'in:partner,customer'],
-            'destination' => ['nullable', 'string', 'max:160'],
             'subject' => ['nullable', 'string', 'max:180'],
             'body' => ['nullable', 'string', 'max:8000'],
         ]);
@@ -867,11 +866,39 @@ class ApplicationController
 
         $this->authorizeRecord($request, $application);
 
+        // Never allow a caller to substitute an arbitrary destination or
+        // message a contact who was not selected in the application's
+        // recorded communication consent.
+        if (! $application->communication_confirmed_at
+            || ! in_array($application->communication_target, ['customer', 'partner'], true)
+            || $data['recipient_type'] !== $application->communication_target) {
+            return response()->json([
+                'message' => 'The selected recipient does not match the application’s recorded communication consent.',
+            ], 422);
+        }
+
+        $contact = $application->communication_target === 'partner'
+            ? $application->partner
+            : $application->customer;
+        $destination = $data['channel'] === 'email'
+            ? $contact?->email
+            : $contact?->mobile;
+
+        if (! is_string($destination) || trim($destination) === '') {
+            return response()->json([
+                'message' => 'The consent-selected contact does not have a saved destination for this communication channel.',
+            ], 422);
+        }
+
+        if ($data['channel'] === 'email' && ! filter_var($destination, FILTER_VALIDATE_EMAIL)) {
+            return response()->json(['message' => 'The saved consent-selected email address is invalid.'], 422);
+        }
+
         $communication = $this->communicationService->send(
             $application,
             $data['channel'],
             $data['recipient_type'],
-            $data['destination'] ?? null,
+            $destination,
             $data['subject'] ?? null,
             $data['body'] ?? null,
             $request->user()->id,
