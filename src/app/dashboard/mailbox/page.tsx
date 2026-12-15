@@ -21,6 +21,7 @@ type ReplyRef = { kind: "reply" | "forward"; uid: number; folder: string };
 type MailboxMapping = { user_id: number; email_address: string; name: string; is_active: boolean };
 type ApplicationRow = { id:number; application_code:string; status:string; customer?:{name?:string;email?:string;mobile?:string}; service?:{name?:string}; partner?:{business_name?:string;email?:string}; assigned_rm?:{name?:string;email?:string}; field_agent?:{name?:string;email?:string} };
 type ApplicationStatusRow = { id:number; from_status?:string|null; to_status:string; reason?:string|null; changed_by?:string|null; created_at?:string|null };
+type DocumentRequestRow = { id:number; requested_from:string; document_name:string; status:string; requested_at?:string; fulfilled_at?:string|null; uploaded_file_name?:string|null; requested_by?:string|null };
 type ApplicationCommunicationRow = { id:number; channel:string; recipient_type:string; recipient_name?:string|null; destination?:string|null; subject?:string|null; status:string; body?:string|null; sent_by?:string|null; sent_at?:string|null; created_at?:string|null };
 
 const fallbackFolders: Array<{key:string;label:string;unreadCount?:number}> = [{key:"INBOX",label:"Inbox"},{key:"INBOX.Sent",label:"Sent"},{key:"INBOX.Drafts",label:"Drafts"},{key:"INBOX.Spam",label:"Spam"},{key:"INBOX.Trash",label:"Trash"}];
@@ -60,6 +61,7 @@ export default function MailboxPage() {
   const [requestedDocuments,setRequestedDocuments] = React.useState("");
   const [applicationCommunications,setApplicationCommunications] = React.useState<ApplicationCommunicationRow[]>([]);
   const [applicationStatusHistory,setApplicationStatusHistory] = React.useState<ApplicationStatusRow[]>([]);
+  const [documentRequests,setDocumentRequests] = React.useState<DocumentRequestRow[]>([]);
   const [newStatus,setNewStatus] = React.useState("");
   const [loadingCommunications,setLoadingCommunications] = React.useState(false);
   const [mailboxUserId,setMailboxUserId] = React.useState("");
@@ -86,15 +88,23 @@ export default function MailboxPage() {
   }, []);
 
   const loadApplicationCommunications = React.useCallback(async(id:string) => {
-    if (!id) { setApplicationCommunications([]); setApplicationStatusHistory([]); return; }
+    if (!id) { setApplicationCommunications([]); setApplicationStatusHistory([]); setDocumentRequests([]); return; }
     setLoadingCommunications(true);
-    try { const r = await api<{data:ApplicationCommunicationRow[];status_history?:ApplicationStatusRow[]}>("/applications/"+id+"/communications"); setApplicationCommunications(r.data ?? []); setApplicationStatusHistory(r.status_history ?? []); }
-    catch(e) { setApplicationCommunications([]); setApplicationStatusHistory([]); toast.error(e instanceof Error ? e.message : "Could not load lead communication history"); }
+    try { const r = await api<{data:ApplicationCommunicationRow[];status_history?:ApplicationStatusRow[];document_requests?:DocumentRequestRow[]}>("/applications/"+id+"/communications"); setApplicationCommunications(r.data ?? []); setApplicationStatusHistory(r.status_history ?? []); setDocumentRequests(r.document_requests ?? []); }
+    catch(e) { setApplicationCommunications([]); setApplicationStatusHistory([]); setDocumentRequests([]); toast.error(e instanceof Error ? e.message : "Could not load lead communication history"); }
     finally { setLoadingCommunications(false); }
   }, []);
 
   React.useEffect(() => { void loadApplicationCommunications(applicationId); }, [applicationId,loadApplicationCommunications]);
 
+  const updateDocumentRequest = async(requestId:number,status:string) => {
+    if (!applicationId) return;
+    try {
+      await api("/applications/"+applicationId+"/document-requests/"+requestId,{method:"PATCH",body:{status}});
+      toast.success("Document request updated");
+      await loadApplicationCommunications(applicationId);
+    } catch(e) { toast.error(e instanceof Error ? e.message : "Could not update document request"); }
+  };
   const updateCrmStatus = async() => {
     if (!applicationId || !newStatus) { toast.error("Select a lead and a new CRM status."); return; }
     try {
@@ -236,6 +246,7 @@ export default function MailboxPage() {
   {loadingCommunications ? <p className="text-xs text-muted-foreground">Loading communication history…</p> : applicationCommunications.length ? <div className="max-h-44 space-y-2 overflow-y-auto">{applicationCommunications.map(item=><div key={item.id} className="rounded-md bg-muted/50 p-2 text-xs"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{item.subject || item.channel+" communication"}</span><Badge variant={item.status==="sent"?"secondary":"outline"}>{item.status}</Badge></div><div className="mt-1 text-muted-foreground">To {item.recipient_name || item.destination || item.recipient_type} · {item.sent_by || "System"} · {item.sent_at ? new Date(item.sent_at).toLocaleString() : "Not delivered"}</div></div>)}</div> : <p className="text-xs text-muted-foreground">No communication recorded for this lead yet.</p>}
   <div className="grid gap-2 sm:grid-cols-[1fr_auto]"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={newStatus} onChange={e=>setNewStatus(e.target.value)}><option value="">Update CRM status…</option>{["SUBMITTED","UNDER_REVIEW","DOCUMENT_REQUIRED","DOCUMENT_VERIFICATION","APPROVED","IN_PROCESS","ON_HOLD","REJECTED","DISBURSED","COMPLETED","CANCELLED"].map(s=><option key={s} value={s}>{s.replaceAll("_"," ")}</option>)}</select><Button type="button" variant="outline" onClick={()=>void updateCrmStatus()} disabled={!newStatus}>Update CRM</Button></div>
   <p className="text-[11px] text-muted-foreground">CRM status changes only when you press Update CRM. Sending an email alone never changes the lead status.</p>
+  {documentRequests.length ? <div className="border-t pt-2"><div className="mb-2 text-xs font-semibold">Requested documents</div><div className="space-y-2">{documentRequests.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-2 text-xs"><div><div className="font-medium">{d.document_name}</div><div className="text-muted-foreground">Requested from {d.requested_from} · {d.status}{d.uploaded_file_name ? " · "+d.uploaded_file_name : ""}</div></div><select className="h-8 rounded-md border bg-background px-2" value={d.status} onChange={e=>void updateDocumentRequest(d.id,e.target.value)}><option value="requested">Requested</option><option value="received">Received</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></div>)}</div></div> : null}
   {applicationStatusHistory.length ? <div className="border-t pt-2"><div className="mb-2 text-xs font-semibold">CRM status history</div><div className="space-y-1">{applicationStatusHistory.slice(0,8).map(h=><div key={h.id} className="text-xs text-muted-foreground">{h.from_status || "Created"} → <span className="font-medium text-foreground">{h.to_status}</span> · {h.changed_by || "System"} · {h.created_at ? new Date(h.created_at).toLocaleString() : ""}{h.reason ? " · "+h.reason : ""}</div>)}</div></div> : null}
 </div> : null}
 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2"><select className="h-10 rounded-md border bg-background px-3 text-sm" value={communicationType} onChange={e=>setCommunicationType(e.target.value as "general"|"status_update"|"document_request")}><option value="general">General application email</option><option value="status_update">Application status update</option><option value="document_request">Request documents</option></select>{communicationType==="document_request"?<Input value={requestedDocuments} onChange={e=>setRequestedDocuments(e.target.value)} placeholder="Documents needed (comma separated)"/>:null}</div><p className="mt-2 text-xs text-muted-foreground">The sent email will be added to this application’s communication history.</p></div><Input value={to} onChange={e=>setTo(e.target.value)} placeholder="To (email addresses separated by commas)"/><Input value={cc} onChange={e=>setCc(e.target.value)} placeholder="Cc (optional)"/><Input value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Subject"/><Textarea value={body} onChange={e=>setBody(e.target.value)} placeholder="Write your message…" className="min-h-64 resize-y"/><div className="space-y-2 rounded-xl border border-dashed p-4"><label className="text-sm font-semibold">Attach documents</label><input type="file" multiple onChange={e=>setAttachments(Array.from(e.target.files??[]))} className="block w-full cursor-pointer text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-4 file:py-2 file:font-medium file:text-primary-foreground"/>{attachments.length?<div className="flex flex-wrap gap-2">{attachments.map((file,i)=><span key={i} className="rounded-lg bg-muted px-3 py-1.5 text-xs">{file.name} · {(file.size/1024).toFixed(0)} KB</span>)}</div>:<p className="text-xs text-muted-foreground">Select one or more files to include with your email (up to 10 files).</p>}</div></div>
