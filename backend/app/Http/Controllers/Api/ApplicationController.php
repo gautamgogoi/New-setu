@@ -423,6 +423,8 @@ class ApplicationController
             return $application;
         });
 
+        $this->communicationService->notifyAssignedRm($application);
+
         return response()->json([
             'application' => $this->summary($application->fresh(['customer', 'service'])),
             'message' => 'Application submitted successfully.',
