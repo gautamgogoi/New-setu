@@ -633,6 +633,13 @@ class ApplicationController
             return response()->json(['message' => 'Application not found.'], 404);
         }
 
+        if ($request->user()->role?->slug === 'relationship_manager') {
+            $currentRm = \App\Models\RelationshipManager::where('user_id', $request->user()->id)->first();
+            if (! $currentRm || (int) $application->assigned_rm_id !== (int) $currentRm->id) {
+                abort(403, 'You can transfer only leads currently assigned to you.');
+            }
+        }
+
         $rm = \App\Models\RelationshipManager::with('user')->where('user_id', $data['relationship_manager_id'])->first();
         if (! $rm || ! $rm->user || $rm->user->status === 'suspended') {
             return response()->json(['message' => 'Select an active Relationship Manager.'], 422);
