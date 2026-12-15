@@ -219,12 +219,12 @@ function NotificationBell() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [playAlert]);
 
   React.useEffect(() => {
-    void Promise.resolve().then(() => {
-      void load();
-    });
+    void load();
+    const timer = window.setInterval(() => void load(), 20000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   const unread = items.filter((n) => !n.read_at).length;
@@ -256,6 +256,7 @@ function NotificationBell() {
       <DropdownMenuContent align="end" className="w-80">
         <DropdownMenuLabel className="flex items-center justify-between">
           <span>Notifications</span>
+          <Button variant="ghost" size="icon" className="size-8" onClick={toggleSound} aria-label={soundEnabled ? "Mute notification sound" : "Enable notification sound"} title={soundEnabled ? "Mute sound" : "Enable sound"}>{soundEnabled ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}</Button>
           {items.length > 0 ? (
             <Button variant="ghost" size="sm" className="h-8" onClick={() => void markRead()}>
               Mark all read
