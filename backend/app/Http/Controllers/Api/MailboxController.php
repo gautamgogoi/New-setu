@@ -45,7 +45,7 @@ class MailboxController extends Controller {
    $application = Application::with(['customer','partner'])->findOrFail($d['application_id']);
    $this->authorizeApplicationCommunication($r, $application);
    $allowed = array_filter([$application->customer?->email, $application->partner?->email]);
-   if ($allowed && !array_intersect(array_map('strtolower', $d['to']), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, send to the application customer or partner email address.']);
+   if (!$allowed || !array_intersect(array_map('strtolower', $d['to']), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, choose the customer or partner email address saved on this application.']);
    if (($d['communication_type'] ?? 'general') === 'document_request') {
     $requested = $d['requested_documents'] ?? [];
     if (!$requested) throw ValidationException::withMessages(['requested_documents'=>'Add at least one document to request.']);
@@ -78,8 +78,6 @@ class MailboxController extends Controller {
    } catch (Throwable $e) {
     if ($communication) $communication->forceFill(['status'=>'failed','error'=>$e->getMessage()])->save();
     throw $e;
-   }
-   if ($application) {
    }
    $this->audit($r,'message.sent',$m->email_address,['to'=>$p['to'],'subject'=>$p['subject'],'attachment_count'=>count($p['attachments']??[]),'application_id'=>$application?->id,'communication_type'=>$d['communication_type']??null]);
    return response()->json(['message'=>'Hostinger accepted the email for delivery.','application_id'=>$application?->id],202);
