@@ -6,6 +6,9 @@ use App\Models\Application;
 use App\Models\ApplicationCommunication;
 use App\Models\Customer;
 use App\Models\Partner;
+use App\Models\Notification;
+use App\Services\HostingerMailService;
+use Illuminate\Support\Facades\DB;
 use App\Services\Communication\Channels\EmailChannel;
 use App\Services\Communication\Contracts\CommunicationChannel;
 use App\Services\Communication\Contracts\WhatsAppProvider;
@@ -22,6 +25,7 @@ class ApplicationCommunicationService
 
     public function __construct(
         private readonly EmailChannel $email,
+        private readonly HostingerMailService $hostingerMail,
     ) {}
 
     /**
@@ -90,6 +94,131 @@ class ApplicationCommunicationService
         ])->save();
 
         return $record;
+    }
+
+
+    /**
+     * Deliver the complete submitted application summary to its assigned RM.
+     * The email uses that RM's own authenticated mailbox; no uploaded document
+     * files or raw download URLs are attached to email.
+     */
+    public function notifyAssignedRm(Application $application): void
+    {
+        $application->loadMissing(['customer', 'service', 'product', 'partner', 'assignedRm.user', 'responses', 'documents']);
+        $rmUser = $application->assignedRm?->user;
+
+        if (! $rmUser) {
+            $admins = \App\Models\User::whereHas('role', fn ($q) => $q->whereIn('slug', ['super_admin', 'admin_staff']))->get();
+            foreach ($admins as $admin) {
+                Notification::create([
+                    'template_key' => 'new_lead_unassigned',
+                    'channel' => 'in_app',
+                    'user_id' => $admin->id,
+                    'notifiable_type' => Application::class,
+                    'notifiable_id' => $application->id,
+                    'subject' => 'New application needs RM assignment',
+                    'body' => 'Application '.$application->application_code.' has been submitted without a product/category RM rule. Assign an RM from the CRM.',
+                    'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'new_lead_unassigned'],
+                    'status' => 'sent',
+                    'attempts' => 1,
+                    'sent_at' => now(),
+                ]);
+            }
+            return;
+        }
+
+        $responseLines = $application->responses->map(function ($response) {
+            return $response->field_name.': '.$response->value;
+        })->all();
+
+        $documentLines = $application->documents->map(function ($document) {
+            return ($document->label ?: $document->doc_type).' — '.($document->status ?: 'pending');
+        })->all();
+
+        $body = implode("\n", array_filter([
+            'A new SetuServe application has been assigned to you.',
+            '',
+            'Application: '.$application->application_code,
+            'Status: '.$application->status,
+            'Customer: '.($application->customer?->name ?? '—'),
+            'Customer mobile: '.($application->customer?->mobile ?? '—'),
+            'Customer email: '.($application->customer?->email ?? '—'),
+            'Service: '.($application->service?->name ?? '—'),
+            'Product: '.($application->product?->name ?? '—'),
+            'Partner: '.($application->partner?->business_name ?? '—'),
+            'Partner email: '.($application->partner?->email ?? '—'),
+            'Submitted: '.optional($application->submitted_at)->format('d M Y, h:i A'),
+            '',
+            'Submitted form data:',
+            $responseLines ? implode("\n", $responseLines) : 'No additional form responses.',
+            '',
+            'Uploaded documents (securely stored in the CRM; not attached):',
+            $documentLines ? implode("\n", $documentLines) : 'No documents uploaded.',
+            '',
+            'Please sign in to SetuServe to review the application and its protected documents.',
+            'https://setuserve.com/dashboard/applications',
+            '',
+            'SetuServe — ScoreCare Solutions OPC Private Limited',
+        ]));
+
+        $notification = Notification::create([
+            'template_key' => 'new_application_rm_email',
+            'channel' => 'email',
+            'user_id' => $rmUser->id,
+            'notifiable_type' => Application::class,
+            'notifiable_id' => $application->id,
+            'subject' => 'New lead assigned: '.$application->application_code,
+            'body' => $body,
+            'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'new_application_rm_email'],
+            'status' => 'queued',
+            'attempts' => 0,
+        ]);
+
+        try {
+            $mailbox = DB::table('user_mailboxes')
+                ->where('user_id', $rmUser->id)
+                ->where('is_active', true)
+                ->first();
+
+            if (! $mailbox || ! $rmUser->email) {
+                throw new \RuntimeException('The assigned RM does not have an active SetuServe mailbox mapping. Configure their @setuserve.com mailbox before sending email.');
+            }
+
+            $this->hostingerMail->send($mailbox->mailbox_resource_id, [
+                'to' => [$rmUser->email],
+                'displayName' => $rmUser->name,
+                'subject' => 'New lead assigned: '.$application->application_code,
+                'text' => $body,
+            ]);
+
+            $notification->forceFill([
+                'status' => 'sent',
+                'attempts' => 1,
+                'sent_at' => now(),
+                'error' => null,
+            ])->save();
+        } catch (\Throwable $e) {
+            report($e);
+            $notification->forceFill([
+                'status' => 'failed',
+                'attempts' => 1,
+                'error' => $e->getMessage(),
+            ])->save();
+        }
+
+        Notification::create([
+            'template_key' => 'new_lead_assigned',
+            'channel' => 'in_app',
+            'user_id' => $rmUser->id,
+            'notifiable_type' => Application::class,
+            'notifiable_id' => $application->id,
+            'subject' => 'New lead assigned to you',
+            'body' => 'Application '.$application->application_code.' has been assigned to you. Email status: '.$notification->status.'.',
+            'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'new_lead_assigned', 'email_status' => $notification->status],
+            'status' => 'sent',
+            'attempts' => 1,
+            'sent_at' => now(),
+        ]);
     }
 
     public function channel(string $channel): CommunicationChannel
