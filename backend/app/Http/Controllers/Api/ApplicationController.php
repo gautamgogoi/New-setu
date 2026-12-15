@@ -272,7 +272,7 @@ class ApplicationController
             }
         }
 
-        $assignedRm = $this->resolveProductCategoryRm($service, $product);
+        $assignedRm = $this->resolveProductCategoryRm($service, $product, $partner);
 
         $serviceCharge = $product?->partner_service_charge ?? $service->partner_service_charge;
         $customerPrice = $product?->customer_price ?? $service->customer_price;
@@ -604,7 +604,7 @@ class ApplicationController
      * Product rules take precedence over category rules. Unmatched leads stay
      * unassigned for administrator review.
      */
-    private function resolveProductCategoryRm(\App\Models\Service $service, ?\App\Models\Product $product): ?\App\Models\RelationshipManager
+    private function resolveProductCategoryRm(\App\Models\Service $service, ?\App\Models\Product $product, ?Partner $partner = null): ?\App\Models\RelationshipManager
     {
         if (! Schema::hasTable('rm_assignment_rules')) {
             return null;
@@ -628,8 +628,18 @@ class ApplicationController
                 ->first();
         }
 
-        return $rule
-            ? \App\Models\RelationshipManager::whereKey($rule->relationship_manager_id)->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))->first()
+        if ($rule) {
+            return \App\Models\RelationshipManager::whereKey($rule->relationship_manager_id)
+                ->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))
+                ->first();
+        }
+
+        // Backward-compatible fallback: use the partner's existing assigned RM
+        // when no product or category override has been configured.
+        return $partner?->assigned_rm_id
+            ? \App\Models\RelationshipManager::whereKey($partner->assigned_rm_id)
+                ->whereHas('user', fn ($q) => $q->where('status', '!=', 'suspended'))
+                ->first()
             : null;
     }
 
