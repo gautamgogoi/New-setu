@@ -9,6 +9,7 @@ use App\Http\Requests\SendNotificationRequest;
 use App\Models\Notification;
 use App\Models\NotificationTemplate;
 use App\Models\User;
+use App\Services\HostingerMailService;
 use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ use Illuminate\Support\Str;
 class NotificationController extends Controller
 {
     use ChecksPermissions;
+
+    public function __construct(private readonly HostingerMailService $hostingerMail) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -135,8 +138,44 @@ class NotificationController extends Controller
             return $notification;
         });
 
+        if ($notification->channel === 'email') {
+            try {
+                $mailbox = DB::table('user_mailboxes')
+                    ->where('email_address', 'noreply@setuserve.com')
+                    ->where('is_active', true)
+                    ->first();
+
+                if (! $mailbox || ! $recipient->email) {
+                    throw new \RuntimeException('The SetuServe notification mailbox is not configured or the recipient has no email address.');
+                }
+
+                $this->hostingerMail->send($mailbox->mailbox_resource_id, [
+                    'to' => [$recipient->email],
+                    'displayName' => 'SetuServe Notifications',
+                    'subject' => $notification->subject ?: 'SetuServe notification',
+                    'text' => $notification->body,
+                ]);
+
+                $notification->forceFill([
+                    'status' => 'sent',
+                    'attempts' => 1,
+                    'sent_at' => now(),
+                    'error' => null,
+                ])->save();
+            } catch (\Throwable $e) {
+                report($e);
+                $notification->forceFill([
+                    'status' => 'failed',
+                    'attempts' => 1,
+                    'error' => $e->getMessage(),
+                ])->save();
+            }
+        }
+
         return response()->json([
-            'message' => 'Notification queued.',
+            'message' => $notification->channel === 'email'
+                ? ($notification->status === 'sent' ? 'Email notification accepted by Hostinger.' : 'Email notification failed; see delivery error.')
+                : 'Notification queued.',
             'data' => $notification,
         ], 201);
     }
