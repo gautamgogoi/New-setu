@@ -903,7 +903,16 @@ class ApplicationController
             ->limit(100)
             ->get(['h.id', 'h.from_status', 'h.to_status', 'h.reason', 'h.created_at', 'u.name as changed_by']);
 
-        return response()->json(['data' => $rows, 'status_history' => $statusHistory]);
+        $documentRequests = Schema::hasTable('application_document_requests')
+            ? DB::table('application_document_requests as r')
+                ->leftJoin('users as u', 'u.id', '=', 'r.requested_by')
+                ->leftJoin('application_documents as d', 'd.id', '=', 'r.uploaded_document_id')
+                ->where('r.application_id', $application->id)
+                ->orderByDesc('r.id')
+                ->get(['r.id', 'r.requested_from', 'r.document_name', 'r.status', 'r.requested_at', 'r.fulfilled_at', 'r.uploaded_document_id', 'u.name as requested_by', 'd.original_name as uploaded_file_name'])
+            : collect();
+
+        return response()->json(['data' => $rows, 'status_history' => $statusHistory, 'document_requests' => $documentRequests]);
     }
 
 
