@@ -47,7 +47,8 @@ class MailboxController extends Controller {
    $application = Application::with(['customer','partner','assignedRm.user','fieldAgent.user'])->findOrFail($d['application_id']);
    $this->authorizeApplicationCommunication($r, $application);
    $allowed = array_filter([$application->customer?->email, $application->partner?->email, $application->assignedRm?->user?->email, $application->fieldAgent?->user?->email]);
-   if (!$allowed || !array_intersect(array_map('strtolower', $d['to']), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, choose the customer or partner email address saved on this application.']);
+   $allRecipients = array_merge($d['to'], $d['cc'] ?? [], $d['bcc'] ?? []);
+   if (!$allowed || array_diff(array_map('strtolower', $allRecipients), array_map('strtolower', $allowed))) throw ValidationException::withMessages(['to'=>'For application-linked messages, all To, Cc and Bcc recipients must be saved participants on this application.']);
    if (($d['communication_type'] ?? 'general') === 'document_request') {
     $requested = $d['requested_documents'] ?? [];
     if (!$requested) throw ValidationException::withMessages(['requested_documents'=>'Add at least one document to request.']);
