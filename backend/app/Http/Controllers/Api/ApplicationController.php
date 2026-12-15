@@ -407,17 +407,6 @@ class ApplicationController
                     'note' => 'Automatically assigned by product/category RM rule.',
                     'assigned_at' => now(),
                 ]);
-                \App\Models\Notification::create([
-                    'template_key' => 'new_lead_assigned',
-                    'channel' => 'in_app',
-                    'user_id' => $assignedRm->user_id,
-                    'subject' => 'New lead assigned to you',
-                    'body' => 'Application '.$application->application_code.' has been assigned to you automatically.',
-                    'data' => ['application_id' => $application->id, 'application_code' => $application->application_code, 'event' => 'new_lead_assigned'],
-                    'status' => 'sent',
-                    'attempts' => 1,
-                    'sent_at' => now(),
-                ]);
             }
 
             return $application;
