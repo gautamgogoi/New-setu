@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Services\\Communication\\Channels;
+namespace App\Services\Communication\Channels;
 
-use App\\Services\\Communication\\CommunicationResult;
-use App\\Services\\Communication\\Contracts\\CommunicationChannel;
-use App\\Services\\HostingerMailService;
-use Illuminate\\Support\\Facades\\DB;
+use App\Services\Communication\CommunicationResult;
+use App\Services\Communication\Contracts\CommunicationChannel;
+use App\Services\HostingerMailService;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class EmailChannel implements CommunicationChannel
