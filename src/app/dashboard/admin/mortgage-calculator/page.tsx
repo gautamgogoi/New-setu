@@ -113,7 +113,7 @@ export default function MortgageLoanCalculatorPage() {
     { key: "managed", title: "Joint eligibility after obligation management", obligations: totalObligations, available: combinedAvailable, note: "Applicant deficits are covered from other applicants' unused FOIR capacity." },
     { key: "zero", title: "Joint eligibility with zero obligations", obligations: 0, available: zeroObligationAvailable, note: "Illustrative scenario assuming every applicant has zero existing obligations." },
     { key: "exclude", title: "Joint eligibility excluding selected obligations", obligations: assessed.reduce((s, a) => s + a.comparisonObligations, 0), available: selectedExclusionAvailable, note: "Only obligations marked as excluded are omitted from this comparison." },
-  ].map((s) => ({ ...s, amount: principalFromEmi(s.available, annualRate, months), emi: s.available }));
+  ].map((s) => ({ ...s, amount: principalFromEmi(s.available, annualRate, months), emi: emiForPrincipal(principalFromEmi(s.available, annualRate, months), annualRate, months) }));
   const combinedAmount = principalFromEmi(combinedAvailable, annualRate, months);
   const combinedEmi = emiForPrincipal(combinedAmount, annualRate, months);
 
