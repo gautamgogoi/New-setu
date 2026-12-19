@@ -130,7 +130,7 @@ export default function MortgageLoanCalculatorPage() {
 
   const reportHeader = (title: string) => (
     <header className="border-b-2 border-slate-800 pb-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <ScoreCareLogo />
         <div className="text-right text-xs text-slate-600"><p>{title}</p><p>Generated: {new Date().toLocaleString("en-IN")}</p></div>
       </div>
@@ -267,6 +267,10 @@ export default function MortgageLoanCalculatorPage() {
 
       <section className="report-print hidden print:block" data-active={printMode === "combined" ? "true" : "false"}>
         {reportHeader("Joint Mortgage Eligibility Assessment")}
+        <section className="report-cover mt-5 flex min-h-[250mm] flex-col justify-between border-2 border-slate-200 p-8">
+          <div><p className="text-xs font-bold uppercase tracking-[0.28em] text-blue-700">ScoreCare Solutions</p><h1 className="mt-10 text-4xl font-black leading-tight text-slate-900">Joint Mortgage<br/>Eligibility Report</h1><p className="mt-4 text-base text-slate-600">Combined applicant assessment, liability adjustment and indicative loan eligibility.</p><div className="mt-12 grid grid-cols-2 gap-5 text-sm"><p><b>Primary applicant</b><br/>{assessed[0]?.name || "Not entered"}</p><p><b>Number of applicants</b><br/>{assessed.length}</p><p><b>Bank</b><br/>{selectedBank}</p><p><b>Loan type</b><br/>{loanType}</p><p><b>Product</b><br/>{product}</p><p><b>Interest / Tenure</b><br/>{annualRate}% · {tenure} years</p><p><b>Report date</b><br/>{new Date().toLocaleDateString("en-IN")}</p><p><b>Report reference</b><br/>SCS-JOINT-{new Date().toISOString().slice(0,10).replace(/-/g,"")}</p></div></div>
+          <div className="border-t border-slate-300 pt-4 text-xs text-slate-600">Prepared by ScoreCare Solutions · Opp. SBI, Dhemaji Branch, Dhemaji – 787057 · 8876296246 · scorecare.in<br/>CONFIDENTIAL CLIENT DOCUMENT</div>
+        </section>
         <h1 className="mt-5 text-xl font-bold">Combined Joint Mortgage Eligibility Report</h1>
         <p className="mt-1 text-xs text-slate-500">Confidential · Indicative assessment only</p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p><b>Bank:</b> {selectedBank}</p><p><b>Loan type:</b> {loanType}</p><p><b>Product:</b> {product}</p><p><b>Interest / Tenure:</b> {annualRate}% / {tenure} years</p><p><b>Number of applicants:</b> {assessed.length}</p></div>
