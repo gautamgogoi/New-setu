@@ -120,7 +120,7 @@ export default function MortgageLoanCalculatorPage() {
   const printReport = (mode: string) => {
     if (applicants.some((a) => !a.name.trim())) return toast.error("Enter a name for every applicant before preparing reports.");
     setPrintMode(mode);
-    window.setTimeout(() => window.print(), 150);
+    window.setTimeout(async () => { try { if (document.fonts?.ready) await document.fonts.ready; } catch {} window.print(); }, 350);
   };
   React.useEffect(() => {
     const reset = () => setPrintMode(null);
@@ -131,20 +131,20 @@ export default function MortgageLoanCalculatorPage() {
   const reportHeader = (title: string) => (
     <header className="border-b-2 border-slate-800 pb-4">
       <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center"><img src="/images/scorecare-logo.jpg" alt="ScoreCare Solutions — Repair Credit, Build Future" className="h-auto max-h-24 w-auto max-w-[min(100%,420px)] object-contain object-left" /><span className="sr-only">ScoreCare Solutions — Repair Credit, Build Future</span></div>
+        <ScoreCareLogo />
         <div className="text-right text-xs text-slate-600"><p>{title}</p><p>Generated: {new Date().toLocaleString("en-IN")}</p></div>
       </div>
     </header>
   );
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-5 overflow-x-hidden">
       <div className="no-print">
         <PageHeader title="Mortgage Loan Calculator" description="Individual and joint mortgage eligibility with applicant-wise obligation sharing." actions={<Button variant="outline" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined report</Button>} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-4">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
           <Card className="no-print">
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Calculator className="size-5" />Loan selection</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -270,16 +270,29 @@ export default function MortgageLoanCalculatorPage() {
 
       <style jsx global>{`
         @media print {
-          @page { size: A4; margin: 14mm; }
-          body { background: #fff !important; color: #111827 !important; }
+          @page { size: A4; margin: 13mm; }
+          html, body { background: #fff !important; color: #111827 !important; width: 100% !important; overflow: visible !important; }
           body * { visibility: hidden !important; }
-          .report-print { display: none !important; }\n          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
-          .report-print[data-active="true"] { display: block !important; position: absolute; inset: 0; width: 100%; color: #111827; font-size: 10pt; }
+          .report-print { display: none !important; }
+          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
+          .report-print[data-active="true"] { display: block !important; position: static !important; inset: auto !important; width: 100% !important; color: #111827 !important; font-size: 9.5pt !important; }
+          .report-print h1, .report-print h2 { break-after: avoid !important; page-break-after: avoid !important; }
+          .report-print table { width: 100% !important; border-collapse: collapse !important; }
+          .report-print tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .report-print th, .report-print td { overflow-wrap: anywhere !important; }
           .no-print { display: none !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
     </div>
   );
+}
+
+function ScoreCareLogo() {
+  return <div className="flex min-w-0 items-center gap-2" aria-label="ScoreCare Solutions">
+    <svg viewBox="0 0 104 104" role="img" aria-label="ScoreCare logo mark" className="h-[58px] w-[58px] shrink-0 print:h-[68px] print:w-[68px]"><defs><linearGradient id="sc-logo-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#19b7ed"/><stop offset="0.55" stopColor="#0877d1"/><stop offset="1" stopColor="#071d56"/></linearGradient></defs><path d="M88 15C70 2 37 3 19 20 1 37 5 60 26 69l27 11c11 5 10 13 2 17-9 5-25 2-39-6l-9 12c19 13 48 15 67 1 21-15 18-39-6-49L41 43c-9-4-9-12-2-17 9-7 26-5 40 2z" fill="url(#sc-logo-blue)"/><path d="M20 78h12v13H20zm18-10h12v23H38zm18-13h12v36H56z" fill="#fff"/></svg>
+    <div className="min-w-0 leading-none"><div className="whitespace-nowrap text-[clamp(20px,3vw,32px)] font-black tracking-tight text-[#0b2255]">Score<span className="text-[#0b9fe3]">Care</span></div><div className="mt-1 text-center text-[10px] font-semibold tracking-[0.38em] text-[#0b2255]">SOLUTIONS</div><div className="mt-1 whitespace-nowrap text-[8px] font-semibold tracking-[0.08em] text-[#0b2255]">REPAIR CREDIT, BUILD FUTURE!</div></div>
+  </div>;
 }
 
 function ApplicantCard({ applicant, index, years, calc, onChange, onRemove, onAddObligation, onUpdateObligation, onRemoveObligation, transferIn, transferOut, standaloneAmount, adjustedCapacity, adjustedAmount, onIndividualReport }: {
