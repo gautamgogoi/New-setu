@@ -296,7 +296,7 @@ function ApplicantCard({ applicant, index, years, calc, onChange, onRemove, onAd
       <div className="grid gap-3 sm:grid-cols-3">
         <div><label className={labelClass}>Applicant full name *</label><input className={fieldClass} value={applicant.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="Full name" /></div>
         <div><label className={labelClass}>Relationship</label><select className={fieldClass} value={applicant.relation} onChange={(e) => onChange({ relation: e.target.value })}>{["Primary Applicant", "Father", "Mother", "Son", "Daughter", "Spouse", "Brother", "Sister", "Business Partner", "Other Co-applicant"].map((r) => <option key={r}>{r}</option>)}</select></div>
-        <div><label className={labelClass}>Mobile number</label><input className={fieldClass} inputMode="numeric" maxLength={10} value={applicant.mobile} onChange={(e) => onChange({ mobile: e.target.value.replace(/\\D/g, "").slice(0, 10) })} placeholder="10-digit mobile" /></div>
+        <div><label className={labelClass}>Mobile number</label><input className={fieldClass} inputMode="numeric" maxLength={10} value={applicant.mobile} onChange={(e) => onChange({ mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="10-digit mobile" /></div>
       </div>
       <div><h3 className="mb-2 text-sm font-semibold">Two-year ITR income</h3><div className="grid gap-3 sm:grid-cols-2">
         <div><label className={labelClass}>FY {years[0]} income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.incomeOne} onChange={(e) => onChange({ incomeOne: e.target.value })} /></div>
