@@ -273,7 +273,7 @@ export default function MortgageLoanCalculatorPage() {
           @page { size: A4; margin: 14mm; }
           body { background: #fff !important; color: #111827 !important; }
           body * { visibility: hidden !important; }
-          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
+          .report-print { display: none !important; }\n          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
           .report-print[data-active="true"] { display: block !important; position: absolute; inset: 0; width: 100%; color: #111827; font-size: 10pt; }
           .no-print { display: none !important; }
         }
