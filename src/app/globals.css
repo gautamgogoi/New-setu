@@ -279,3 +279,17 @@ nextjs-portal {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Never include transient application notifications in printed client reports. */
+@media print {
+  [data-sonner-toaster],
+  [data-sonner-toast],
+  .sonner-toaster,
+  .sonner-toast,
+  [data-radix-toast-viewport],
+  [data-radix-toast-root] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
