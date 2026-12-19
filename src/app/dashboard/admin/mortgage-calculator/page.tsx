@@ -68,13 +68,14 @@ export default function MortgageLoanCalculatorPage() {
   const annualRate = Math.max(0, Number(rate) || 0);
   const months = Math.max(0, Math.floor(Number(tenure) || 0) * 12);
 
-  // Piramal Finance uses a fixed 60% Retail FOIR; other banks use the combined-income tier.
-  const retailFoir = bank === "Piramal Finance" ? 60 : (combinedAverageMonthlyIncome > 75000 ? 60 : 50);
   const baseMonthlyIncome = (a: Applicant) => (a.incomeType || "Self-employed") === "Salaried"
     ? (a.salaryMonths || []).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0) / 6
     : (Math.max(0, Number(a.incomeOne) || 0) + Math.max(0, Number(a.incomeTwo) || 0)) / 24;
   const totalEligibleIncome = (a: Applicant) => baseMonthlyIncome(a) + Math.max(0, Number(a.rentIncome) || 0) + Math.max(0, Number(a.otherIncome) || 0);
   const combinedAverageMonthlyIncome = applicants.reduce((sum, a) => sum + totalEligibleIncome(a), 0);
+
+  // Piramal Finance uses a fixed 60% Retail FOIR; other banks use the combined-income tier.
+  const retailFoir = bank === "Piramal Finance" ? 60 : (combinedAverageMonthlyIncome > 75000 ? 60 : 50);
 
   const assessed = applicants.map((a) => {
     const first = Math.max(0, Number(a.incomeOne) || 0);
