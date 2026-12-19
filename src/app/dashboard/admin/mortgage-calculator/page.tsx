@@ -329,10 +329,6 @@ export default function MortgageLoanCalculatorPage() {
 
       <style jsx global>{`
         @media print {
-          @page { size: A4; margin: 13mm; }
-          html, body { background: #fff !important; color: #111827 !important; width: 100% !important; overflow: visible !important; }
-          .no-print { display: none !important; }
-          .report-print { display: none !important; }
           @page { size: A4 portrait; margin: 12mm; }
           html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111827 !important; width: auto !important; min-height: 0 !important; overflow: visible !important; }
           body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
