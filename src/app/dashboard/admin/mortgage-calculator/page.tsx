@@ -333,14 +333,59 @@ export default function MortgageLoanCalculatorPage() {
           html, body { background: #fff !important; color: #111827 !important; width: 100% !important; overflow: visible !important; }
           .no-print { display: none !important; }
           .report-print { display: none !important; }
-          .report-print[data-active="true"] { display: block !important; position: static !important; inset: auto !important; width: 100% !important; color: #111827 !important; font-size: 9.5pt !important; }
-          .report-print[data-active="true"] * { visibility: visible !important; }
-          .report-cover { min-height: 220mm !important; page-break-after: always !important; break-after: page !important; border: 0 !important; }
-          .report-print h1, .report-print h2 { break-after: avoid !important; page-break-after: avoid !important; }
-          .report-print table { width: 100% !important; border-collapse: collapse !important; }
-          .report-print tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-          .report-print th, .report-print td { overflow-wrap: anywhere !important; }
+          @page { size: A4 portrait; margin: 12mm; }
+          html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; color: #111827 !important; width: auto !important; min-height: 0 !important; overflow: visible !important; }
+          body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .no-print { display: none !important; }
+          /* Remove the application layout from print flow. Only the selected report is printed. */
+          .report-print { display: none !important; }
+          .report-print[data-active="true"] {
+            display: block !important;
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            color: #172033 !important;
+            background: #fff !important;
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 9pt !important;
+            line-height: 1.42 !important;
+            visibility: visible !important;
+          }
+          .report-print[data-active="true"] * { visibility: visible !important; box-sizing: border-box !important; }
+          .report-print header { margin: 0 0 5mm !important; padding: 0 0 4mm !important; border-color: #12336b !important; }
+          .report-print header p { margin: 0 0 1mm !important; }
+          .report-cover {
+            height: 235mm !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 18mm !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            border: 1.2mm solid #d9e4f2 !important;
+            border-top: 3mm solid #0877c9 !important;
+            border-radius: 2mm !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            overflow: hidden !important;
+          }
+          .report-cover h1 { color: #102b59 !important; font-size: 30pt !important; line-height: 1.08 !important; letter-spacing: -0.5pt !important; }
+          .report-cover p { overflow-wrap: anywhere !important; }
+          .report-print h1, .report-print h2 { color: #102b59 !important; break-after: avoid !important; page-break-after: avoid !important; }
+          .report-print h2 { margin-top: 5mm !important; padding-bottom: 2mm !important; border-color: #b8c9df !important; font-size: 11pt !important; }
+          .report-print table { width: 100% !important; border-collapse: collapse !important; table-layout: auto !important; margin-top: 2mm !important; }
+          .report-print thead { display: table-header-group !important; }
+          .report-print th { background: #eaf1f9 !important; color: #102b59 !important; font-weight: 700 !important; }
+          .report-print th, .report-print td { border: 0.25mm solid #cbd5e1 !important; padding: 2mm !important; overflow-wrap: anywhere !important; vertical-align: top !important; }
+          .report-print tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .report-print footer { margin-top: 7mm !important; padding-top: 3mm !important; border-color: #b8c9df !important; color: #526176 !important; }
+          .report-print .rounded, .report-print .rounded-xl { border-radius: 2mm !important; }
+          .report-print p, .report-print li { orphans: 3; widows: 3; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
