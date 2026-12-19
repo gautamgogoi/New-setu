@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/dashboard/shared";
 
 type Obligation = { id: number; name: string; emi: string; excludeFromComparison: boolean };
-type Applicant = { id: number; name: string; relation: string; mobile: string; incomeOne: string; incomeTwo: string; obligations: Obligation[] };
+type Applicant = { id: number; name: string; relation: string; mobile: string; incomeType: "Salaried" | "Self-employed"; salaryMonths: string[]; rentIncome: string; otherIncome: string; incomeOne: string; incomeTwo: string; obligations: Obligation[] };
 type Transfer = { fromId: number; toId: number; amount: number };
 type SavedMortgageCalculation = { id: string; title: string; savedAt: string; mode: string; bank: string; otherBank: string; loanType: string; product: "Retail" | "MSME"; msmeFoir: string; rate: string; tenure: string; applicants: Applicant[]; summary: { eligibleLoan: number; estimatedEmi: number; applicantCount: number } };
 const SAVED_CALCULATIONS_KEY = "scorecare:mortgage-calculations:v1";
@@ -17,7 +17,7 @@ const BANKS = ["State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "P
 const LOAN_TYPES = ["Home Loan", "Loan Against Property (LAP)", "Commercial Property Loan", "Mortgage Balance Transfer", "Mortgage Balance Transfer + Top-up"];
 const fieldClass = "h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
-const makeApplicant = (id: number, relation: string): Applicant => ({ id, name: "", relation, mobile: "", incomeOne: "", incomeTwo: "", obligations: [] });
+const makeApplicant = (id: number, relation: string): Applicant => ({ id, name: "", relation, mobile: "", incomeType: "Salaried", salaryMonths: Array(6).fill(""), rentIncome: "", otherIncome: "", incomeOne: "", incomeTwo: "", obligations: [] });
 function financialYears() {
   const now = new Date();
   const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
@@ -69,18 +69,24 @@ export default function MortgageLoanCalculatorPage() {
   const months = Math.max(0, Math.floor(Number(tenure) || 0) * 12);
 
   // Retail FOIR tier is determined from the combined average monthly income of all applicants.
-  const combinedAverageMonthlyIncome = applicants.reduce((sum, a) => {
-    const first = Math.max(0, Number(a.incomeOne) || 0);
-    const second = Math.max(0, Number(a.incomeTwo) || 0);
-    return sum + (first + second) / 24;
-  }, 0);
+  const baseMonthlyIncome = (a: Applicant) => (a.incomeType || "Salaried") === "Salaried"
+    ? (a.salaryMonths || []).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0) / 6
+    : (Math.max(0, Number(a.incomeOne) || 0) + Math.max(0, Number(a.incomeTwo) || 0)) / 24;
+  const totalEligibleIncome = (a: Applicant) => baseMonthlyIncome(a) + Math.max(0, Number(a.rentIncome) || 0) + Math.max(0, Number(a.otherIncome) || 0);
+  const combinedAverageMonthlyIncome = applicants.reduce((sum, a) => sum + totalEligibleIncome(a), 0);
 
   const assessed = applicants.map((a) => {
     const first = Math.max(0, Number(a.incomeOne) || 0);
     const second = Math.max(0, Number(a.incomeTwo) || 0);
     const combinedIncome = first + second;
     const averageAnnual = combinedIncome / 2;
-    const averageMonthly = averageAnnual / 12;
+    const itrAverageMonthly = averageAnnual / 12;
+    const salaryTotal = (a.salaryMonths || []).reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
+    const salaryAverageMonthly = salaryTotal / 6;
+    const baseIncomeMonthly = (a.incomeType || "Salaried") === "Salaried" ? salaryAverageMonthly : itrAverageMonthly;
+    const rentIncome = Math.max(0, Number(a.rentIncome) || 0);
+    const otherIncome = Math.max(0, Number(a.otherIncome) || 0);
+    const averageMonthly = baseIncomeMonthly + rentIncome + otherIncome;
     const foir = product === "Retail" ? (combinedAverageMonthlyIncome > 75000 ? 60 : 50) : Math.min(100, Math.max(0, Number(msmeFoir) || 0));
     const cap = averageMonthly * foir / 100;
     const obligations = a.obligations.reduce((sum, o) => sum + Math.max(0, Number(o.emi) || 0), 0);
@@ -89,7 +95,7 @@ export default function MortgageLoanCalculatorPage() {
     const standaloneAvailable = Math.max(0, cap - obligations);
     const deficit = Math.max(0, obligations - cap);
     const surplus = Math.max(0, cap - obligations);
-    return { ...a, obligationItems: a.obligations, first, second, combinedIncome, averageAnnual, averageMonthly, foir, cap, obligations, excluded, comparisonObligations, standaloneAvailable, deficit, surplus };
+    return { ...a, obligationItems: a.obligations, first, second, combinedIncome, averageAnnual, itrAverageMonthly, salaryTotal, salaryAverageMonthly, baseIncomeMonthly, rentIncome, otherIncome, averageMonthly, foir, cap, obligations, excluded, comparisonObligations, standaloneAvailable, deficit, surplus };
   });
 
   // Transfer only unused repayment capacity from one applicant to another applicant's FOIR deficit.
@@ -201,7 +207,7 @@ export default function MortgageLoanCalculatorPage() {
           </Card>
 
           <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-            <div><h2 className="text-lg font-semibold">Applicants ({applicants.length})</h2><p className="text-sm text-muted-foreground">Enter each applicant's own ITR income and existing monthly EMIs.</p></div>
+            <div><h2 className="text-lg font-semibold">Applicants ({applicants.length})</h2><p className="text-sm text-muted-foreground">Enter salary or ITR income, additional recurring income and existing monthly EMIs for each applicant.</p></div>
             <Button onClick={addApplicant}><Plus className="mr-2 size-4" />Add co-applicant</Button>
           </div>
 
@@ -419,10 +425,10 @@ function ApplicantCard({ applicant, index, years, calc, onChange, onRemove, onAd
         <div><label className={labelClass}>Relationship</label><select className={fieldClass} value={applicant.relation} onChange={(e) => onChange({ relation: e.target.value })}>{["Primary Applicant", "Father", "Mother", "Son", "Daughter", "Spouse", "Brother", "Sister", "Business Partner", "Other Co-applicant"].map((r) => <option key={r}>{r}</option>)}</select></div>
         <div><label className={labelClass}>Mobile number</label><input className={fieldClass} inputMode="numeric" maxLength={10} value={applicant.mobile} onChange={(e) => onChange({ mobile: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="10-digit mobile" /></div>
       </div>
-      <div><h3 className="mb-2 text-sm font-semibold">Two-year ITR income</h3><div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-3"><div><label className={labelClass}>Income category</label><select className={fieldClass} value={applicant.incomeType || "Salaried"} onChange={(e) => onChange({ incomeType: e.target.value as "Salaried" | "Self-employed" })}><option value="Salaried">Salaried customer</option><option value="Self-employed">Self-employed / Business</option></select></div>{(applicant.incomeType || "Salaried") === "Salaried" ? <><h3 className="text-sm font-semibold">Last 6 months salary (₹)</h3><div className="grid gap-3 sm:grid-cols-3">{(applicant.salaryMonths || Array(6).fill("")).map((value, monthIndex) => <div key={monthIndex}><label className={labelClass}>Month {monthIndex + 1}</label><input className={fieldClass} type="number" min="0" value={value} onChange={(e) => onChange({ salaryMonths: (applicant.salaryMonths || Array(6).fill("")).map((v, i) => i === monthIndex ? e.target.value : v) })} placeholder="Net salary received" /></div>)}</div><p className="text-sm text-muted-foreground">Six-month total: <b className="text-foreground">{money((applicant.salaryMonths || []).reduce((sum, value) => sum + (Number(value) || 0), 0))}</b> · Average monthly salary: <b className="text-foreground">{money((applicant.salaryMonths || []).reduce((sum, value) => sum + (Number(value) || 0), 0) / 6)}</b></p></> : <><h3 className="text-sm font-semibold">Two-year ITR income</h3><div className="grid gap-3 sm:grid-cols-2">
         <div><label className={labelClass}>FY {years[0]} income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.incomeOne} onChange={(e) => onChange({ incomeOne: e.target.value })} /></div>
         <div><label className={labelClass}>FY {years[1]} income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.incomeTwo} onChange={(e) => onChange({ incomeTwo: e.target.value })} /></div>
-      </div></div>
+      </div></>}</div><div className="grid gap-3 sm:grid-cols-2"><div><label className={labelClass}>Monthly rental income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.rentIncome || ""} onChange={(e) => onChange({ rentIncome: e.target.value })} placeholder="Verified rent received per month" /></div><div><label className={labelClass}>Other monthly income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.otherIncome || ""} onChange={(e) => onChange({ otherIncome: e.target.value })} placeholder="Other eligible recurring income" /></div></div><p className="text-xs text-muted-foreground">Enter recurring monthly rental and other income only where supported by acceptable proof and lender policy.</p>
       <div className="grid gap-2 sm:grid-cols-4"><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Average monthly income</p><p className="font-semibold">{money(calc.averageMonthly)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">FOIR / EMI cap ({calc.foir}%)</p><p className="font-semibold">{money(calc.cap)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Own obligations</p><p className="font-semibold">{money(calc.obligations)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Own surplus / deficit</p><p className={calc.deficit > 0 ? "font-semibold text-destructive" : "font-semibold text-emerald-700"}>{calc.deficit > 0 ? `Deficit ${money(calc.deficit)}` : money(calc.surplus)}</p></div></div>
       <div className="space-y-2"><h3 className="text-sm font-semibold">Existing monthly loan obligations</h3><div className="grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input className={fieldClass} value={loanName} onChange={(e) => setLoanName(e.target.value)} placeholder="Loan name (e.g. Personal Loan)" /><input className={fieldClass} type="number" min="0" value={loanEmi} onChange={(e) => setLoanEmi(e.target.value)} placeholder="Monthly EMI (₹)" /><Button onClick={() => { onAddObligation(loanName, loanEmi); if (loanName.trim() && Number(loanEmi) > 0) { setLoanName(""); setLoanEmi(""); } }}><Plus className="mr-1 size-4" />Add EMI</Button></div>
         {applicant.obligations.map((o) => <div key={o.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[1fr_130px_1fr_auto] sm:items-center"><span className="text-sm font-medium">{o.name}</span><span className="text-sm">{money(Number(o.emi) || 0)} / month</span><label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={o.excludeFromComparison} onChange={(e) => onUpdateObligation(o.id, { excludeFromComparison: e.target.checked })} />Exclude in comparison</label><Button variant="ghost" size="icon" onClick={() => onRemoveObligation(o.id)} aria-label="Remove obligation"><Trash2 className="size-4" /></Button></div>)}
