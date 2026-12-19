@@ -1,39 +1,33 @@
 "use client";
 
 import * as React from "react";
-import { Calculator, FileDown, Plus, Printer, Trash2 } from "lucide-react";
+import { Calculator, FileDown, Plus, Printer, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
-
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/dashboard/shared";
 
 type Obligation = { id: number; name: string; emi: string; excludeFromComparison: boolean };
-
-const BANKS = [
-  "State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank",
-  "Punjab National Bank", "Bank of Baroda", "Canara Bank", "Union Bank of India",
-  "Assam Gramin Vikash Bank", "Other / Not Listed",
-];
-const LOAN_TYPES = [
-  "Home Loan", "Loan Against Property (LAP)", "Commercial Property Loan",
-  "Mortgage Balance Transfer", "Mortgage Balance Transfer + Top-up",
-];
-
+type Applicant = { id: number; name: string; relation: string; mobile: string; incomeOne: string; incomeTwo: string; obligations: Obligation[] };
+type Transfer = { fromId: number; toId: number; amount: number };
+const BANKS = ["State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "Punjab National Bank", "Bank of Baroda", "Canara Bank", "Union Bank of India", "Assam Gramin Vikash Bank", "Other / Not Listed"];
+const LOAN_TYPES = ["Home Loan", "Loan Against Property (LAP)", "Commercial Property Loan", "Mortgage Balance Transfer", "Mortgage Balance Transfer + Top-up"];
+const fieldClass = "h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
+const makeApplicant = (id: number, relation: string): Applicant => ({ id, name: "", relation, mobile: "", incomeOne: "", incomeTwo: "", obligations: [] });
 function financialYears() {
   const now = new Date();
-  const currentFyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  const fy = (start: number) => `${start}-${String(start + 1).slice(-2)}`;
-  return [fy(currentFyStart - 2), fy(currentFyStart - 1)];
+  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  const fy = (year: number) => `${year}-${String(year + 1).slice(-2)}`;
+  return [fy(start - 2), fy(start - 1)];
 }
 function money(value: number) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number.isFinite(value) ? value : 0);
 }
 function principalFromEmi(emi: number, annualRate: number, months: number) {
   if (emi <= 0 || months <= 0) return 0;
-  const monthlyRate = annualRate / 1200;
-  if (monthlyRate === 0) return emi * months;
-  return emi * (1 - Math.pow(1 + monthlyRate, -months)) / monthlyRate;
+  const r = annualRate / 1200;
+  return r === 0 ? emi * months : emi * (1 - Math.pow(1 + r, -months)) / r;
 }
 function emiForPrincipal(principal: number, annualRate: number, months: number) {
   if (principal <= 0 || months <= 0) return 0;
@@ -42,8 +36,6 @@ function emiForPrincipal(principal: number, annualRate: number, months: number) 
   const factor = Math.pow(1 + r, months);
   return principal * r * factor / (factor - 1);
 }
-const fieldClass = "h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const labelClass = "mb-1.5 block text-sm font-medium text-foreground";
 
 export default function MortgageLoanCalculatorPage() {
   const years = React.useMemo(() => financialYears(), []);
@@ -51,196 +43,228 @@ export default function MortgageLoanCalculatorPage() {
   const [otherBank, setOtherBank] = React.useState("");
   const [loanType, setLoanType] = React.useState(LOAN_TYPES[1]);
   const [product, setProduct] = React.useState<"Retail" | "MSME">("Retail");
-  const [customerName, setCustomerName] = React.useState("");
-  const [mobile, setMobile] = React.useState("");
-  const [incomeOne, setIncomeOne] = React.useState("");
-  const [incomeTwo, setIncomeTwo] = React.useState("");
+  const [msmeFoir, setMsmeFoir] = React.useState("50");
   const [rate, setRate] = React.useState("10.5");
   const [tenure, setTenure] = React.useState("15");
-  const [msmeFoir, setMsmeFoir] = React.useState("50");
-  const [obligations, setObligations] = React.useState<Obligation[]>([]);
-  const [newObligationName, setNewObligationName] = React.useState("");
-  const [newObligationEmi, setNewObligationEmi] = React.useState("");
+  const [applicants, setApplicants] = React.useState<Applicant[]>([makeApplicant(1, "Primary Applicant")]);
+  const [printMode, setPrintMode] = React.useState<string | null>(null);
 
-  const annualOne = Math.max(0, Number(incomeOne) || 0);
-  const annualTwo = Math.max(0, Number(incomeTwo) || 0);
-  const combined = annualOne + annualTwo;
-  const averageAnnual = combined / 2;
-  const averageMonthly = averageAnnual / 12;
-  const foir = product === "Retail" ? (averageMonthly > 75000 ? 60 : 50) : Math.min(100, Math.max(0, Number(msmeFoir) || 0));
-  const obligationCap = averageMonthly * foir / 100;
-  const allObligations = obligations.reduce((sum, item) => sum + Math.max(0, Number(item.emi) || 0), 0);
-  const excludedObligations = obligations.filter((item) => item.excludeFromComparison).reduce((sum, item) => sum + Math.max(0, Number(item.emi) || 0), 0);
-  const currentObligations = allObligations;
-  const comparisonObligations = Math.max(0, allObligations - excludedObligations);
+  const updateApplicant = (id: number, patch: Partial<Applicant>) =>
+    setApplicants((all) => all.map((a) => a.id === id ? { ...a, ...patch } : a));
+  const addApplicant = () => setApplicants((all) => [...all, makeApplicant(Math.max(0, ...all.map((a) => a.id)) + 1, "Co-applicant")]);
+  const removeApplicant = (id: number) => {
+    if (applicants.length <= 1) return toast.error("At least one applicant is required.");
+    setApplicants((all) => all.filter((a) => a.id !== id));
+  };
+  const addObligation = (id: number, name: string, emi: string) => {
+    if (!name.trim() || !(Number(emi) > 0)) return toast.error("Enter a loan name and a valid monthly EMI.");
+    updateApplicant(id, { obligations: [...(applicants.find((a) => a.id === id)?.obligations ?? []), { id: Date.now(), name: name.trim(), emi, excludeFromComparison: false }] });
+  };
+  const selectedBank = bank === "Other / Not Listed" ? (otherBank.trim() || "Other / Not Listed") : bank;
   const annualRate = Math.max(0, Number(rate) || 0);
   const months = Math.max(0, Math.floor(Number(tenure) || 0) * 12);
-  const scenarios = [
-    { key: "current", title: "With current obligations", obligations: currentObligations, note: "All listed monthly EMIs are deducted." },
-    { key: "zero", title: "With zero obligations", obligations: 0, note: "Illustrative calculation assuming no existing monthly obligations." },
-    { key: "exclude", title: "Excluding selected obligations", obligations: comparisonObligations, note: "Selected obligations are excluded from this comparison only." },
-  ].map((scenario) => {
-    const available = Math.max(0, obligationCap - scenario.obligations);
-    const amount = principalFromEmi(available, annualRate, months);
-    return { ...scenario, available, amount, emi: emiForPrincipal(amount, annualRate, months) };
+
+  const assessed = applicants.map((a) => {
+    const first = Math.max(0, Number(a.incomeOne) || 0);
+    const second = Math.max(0, Number(a.incomeTwo) || 0);
+    const combinedIncome = first + second;
+    const averageAnnual = combinedIncome / 2;
+    const averageMonthly = averageAnnual / 12;
+    const foir = product === "Retail" ? (averageMonthly > 75000 ? 60 : 50) : Math.min(100, Math.max(0, Number(msmeFoir) || 0));
+    const cap = averageMonthly * foir / 100;
+    const obligations = a.obligations.reduce((sum, o) => sum + Math.max(0, Number(o.emi) || 0), 0);
+    const excluded = a.obligations.filter((o) => o.excludeFromComparison).reduce((sum, o) => sum + Math.max(0, Number(o.emi) || 0), 0);
+    const comparisonObligations = Math.max(0, obligations - excluded);
+    const standaloneAvailable = Math.max(0, cap - obligations);
+    const deficit = Math.max(0, obligations - cap);
+    const surplus = Math.max(0, cap - obligations);
+    return { ...a, first, second, combinedIncome, averageAnnual, averageMonthly, foir, cap, obligations, excluded, comparisonObligations, standaloneAvailable, deficit, surplus };
   });
 
-  const addObligation = () => {
-    if (!newObligationName.trim() || !(Number(newObligationEmi) > 0)) {
-      toast.error("Enter a loan name and a valid monthly EMI.");
-      return;
+  // Transfer only unused repayment capacity from one applicant to another applicant's FOIR deficit.
+  const remainingSurplus = new Map(assessed.map((a) => [a.id, a.surplus]));
+  const transfers: Transfer[] = [];
+  for (const recipient of assessed) {
+    let deficitLeft = recipient.deficit;
+    for (const donor of assessed) {
+      if (donor.id === recipient.id || deficitLeft <= 0) continue;
+      const donorAvailable = remainingSurplus.get(donor.id) ?? 0;
+      const amount = Math.min(deficitLeft, donorAvailable);
+      if (amount > 0) {
+        transfers.push({ fromId: donor.id, toId: recipient.id, amount });
+        remainingSurplus.set(donor.id, donorAvailable - amount);
+        deficitLeft -= amount;
+      }
     }
-    setObligations((items) => [...items, { id: Date.now(), name: newObligationName.trim(), emi: newObligationEmi, excludeFromComparison: false }]);
-    setNewObligationName("");
-    setNewObligationEmi("");
-  };
+  }
+  const supportReceived = (id: number) => transfers.filter((t) => t.toId === id).reduce((s, t) => s + t.amount, 0);
+  const supportProvided = (id: number) => transfers.filter((t) => t.fromId === id).reduce((s, t) => s + t.amount, 0);
+  const netApplicantCapacity = (a: (typeof assessed)[number]) => Math.max(0, a.surplus - supportProvided(a.id));
+  const totalIncome = assessed.reduce((s, a) => s + a.averageMonthly, 0);
+  const totalCap = assessed.reduce((s, a) => s + a.cap, 0);
+  const totalObligations = assessed.reduce((s, a) => s + a.obligations, 0);
+  const totalStandaloneCapacity = assessed.reduce((s, a) => s + a.standaloneAvailable, 0);
+  const totalDeficit = assessed.reduce((s, a) => s + a.deficit, 0);
+  const totalSurplus = assessed.reduce((s, a) => s + a.surplus, 0);
+  const combinedAvailable = Math.max(0, totalSurplus - totalDeficit);
+  const zeroObligationAvailable = totalCap;
+  const selectedExclusionAvailable = Math.max(0, totalCap - assessed.reduce((s, a) => s + a.comparisonObligations, 0));
+  const combinedScenarios = [
+    { key: "managed", title: "Joint eligibility after obligation management", obligations: totalObligations, available: combinedAvailable, note: "Applicant deficits are covered from other applicants' unused FOIR capacity." },
+    { key: "zero", title: "Joint eligibility with zero obligations", obligations: 0, available: zeroObligationAvailable, note: "Illustrative scenario assuming every applicant has zero existing obligations." },
+    { key: "exclude", title: "Joint eligibility excluding selected obligations", obligations: assessed.reduce((s, a) => s + a.comparisonObligations, 0), available: selectedExclusionAvailable, note: "Only obligations marked as excluded are omitted from this comparison." },
+  ].map((s) => ({ ...s, amount: principalFromEmi(s.available, annualRate, months), emi: s.available }));
+  const combinedAmount = principalFromEmi(combinedAvailable, annualRate, months);
+  const combinedEmi = emiForPrincipal(combinedAmount, annualRate, months);
 
-  const printReport = () => {
-    if (!customerName.trim()) {
-      toast.error("Enter the customer name before preparing the report.");
-      return;
-    }
-    window.print();
+  const printReport = (mode: string) => {
+    if (applicants.some((a) => !a.name.trim())) return toast.error("Enter a name for every applicant before preparing reports.");
+    setPrintMode(mode);
+    window.setTimeout(() => window.print(), 150);
   };
+  React.useEffect(() => {
+    const reset = () => setPrintMode(null);
+    window.addEventListener("afterprint", reset);
+    return () => window.removeEventListener("afterprint", reset);
+  }, []);
 
-  const selectedBank = bank === "Other / Not Listed" ? (otherBank.trim() || "Other / Not Listed") : bank;
+  const reportHeader = (title: string) => (
+    <header className="border-b-2 border-slate-800 pb-4">
+      <div className="flex items-center justify-between gap-4">
+        <div><div className="text-2xl font-black tracking-wide text-slate-900">SCORECARE</div><div className="text-xs font-semibold tracking-[0.22em] text-slate-600">SOLUTIONS</div><p className="mt-1 text-xs text-slate-500">Credit & Financial Assistance</p></div>
+        <div className="text-right text-xs text-slate-600"><p>{title}</p><p>Generated: {new Date().toLocaleString("en-IN")}</p></div>
+      </div>
+    </header>
+  );
 
   return (
     <div className="space-y-6">
       <div className="no-print">
-        <PageHeader
-          title="Mortgage Loan Calculator"
-          description="Assess indicative mortgage eligibility using ITR income, existing obligations, interest rate and tenure."
-          actions={<Button variant="outline" onClick={() => window.print()}><Printer className="mr-2 size-4" />Print</Button>}
-        />
+        <PageHeader title="Mortgage Loan Calculator" description="Individual and joint mortgage eligibility with applicant-wise obligation sharing." actions={<Button variant="outline" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined report</Button>} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
           <Card className="no-print">
-            <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Calculator className="size-5" />Loan selection & customer details</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Calculator className="size-5" />Loan selection</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div><label className={labelClass}>Select Bank *</label><select className={fieldClass} value={bank} onChange={(e) => setBank(e.target.value)}>{BANKS.map((item) => <option key={item}>{item}</option>)}</select></div>
+              <div><label className={labelClass}>Select Bank *</label><select className={fieldClass} value={bank} onChange={(e) => setBank(e.target.value)}>{BANKS.map((b) => <option key={b}>{b}</option>)}</select></div>
               {bank === "Other / Not Listed" && <div><label className={labelClass}>Bank name</label><input className={fieldClass} value={otherBank} onChange={(e) => setOtherBank(e.target.value)} placeholder="Enter bank name" /></div>}
-              <div><label className={labelClass}>Select Loan Type *</label><select className={fieldClass} value={loanType} onChange={(e) => setLoanType(e.target.value)}>{LOAN_TYPES.map((item) => <option key={item}>{item}</option>)}</select></div>
-              <div><label className={labelClass}>Select Product *</label><select className={fieldClass} value={product} onChange={(e) => setProduct(e.target.value as "Retail" | "MSME")}><option value="Retail">Retail</option><option value="MSME">MSME</option></select></div>
-              <div><label className={labelClass}>Customer name *</label><input className={fieldClass} value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer full name" /></div>
-              <div><label className={labelClass}>Mobile number</label><input className={fieldClass} inputMode="numeric" maxLength={10} value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="10-digit mobile number" /></div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle className="text-base">Two-year ITR income assessment</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div><label className={labelClass}>ITR income – FY {years[0]} (₹)</label><input className={fieldClass} type="number" min="0" value={incomeOne} onChange={(e) => setIncomeOne(e.target.value)} placeholder="Enter annual income" /></div>
-              <div><label className={labelClass}>ITR income – FY {years[1]} (₹)</label><input className={fieldClass} type="number" min="0" value={incomeTwo} onChange={(e) => setIncomeTwo(e.target.value)} placeholder="Enter annual income" /></div>
-              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Combined income (2 years)</p><p className="text-lg font-semibold">{money(combined)}</p></div>
-              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Average annual income</p><p className="text-lg font-semibold">{money(averageAnnual)}</p></div>
-              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Average monthly income</p><p className="text-lg font-semibold">{money(averageMonthly)}</p></div>
-              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Obligation cap / FOIR</p><p className="text-lg font-semibold">{foir}% · {money(obligationCap)}</p><p className="text-xs text-muted-foreground">{product === "Retail" ? (averageMonthly > 75000 ? "Retail rule: monthly income above ₹75,000" : "Retail rule: monthly income up to ₹75,000") : "MSME ratio is manually configurable; confirm bank policy."}</p></div>
-              {product === "MSME" && <div className="sm:col-span-2"><label className={labelClass}>MSME obligation cap / FOIR (%)</label><input className={fieldClass} type="number" min="0" max="100" value={msmeFoir} onChange={(e) => setMsmeFoir(e.target.value)} /><p className="mt-1 text-xs text-muted-foreground">MSME calculation uses this editable ratio. It is not a lender-approved policy; verify the selected bank's credit norms.</p></div>}
-            </CardContent>
-          </Card>
-
-          <Card className="no-print">
-            <CardHeader><CardTitle className="text-base">Existing monthly obligations</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
-                <div><label className={labelClass}>Loan name</label><input className={fieldClass} value={newObligationName} onChange={(e) => setNewObligationName(e.target.value)} placeholder="e.g. Personal Loan" /></div>
-                <div><label className={labelClass}>Monthly EMI (₹)</label><input className={fieldClass} type="number" min="0" value={newObligationEmi} onChange={(e) => setNewObligationEmi(e.target.value)} placeholder="Monthly EMI" /></div>
-                <div className="flex items-end"><Button type="button" onClick={addObligation}><Plus className="mr-1 size-4" />Add</Button></div>
-              </div>
-              {obligations.length === 0 ? <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No obligations added. The calculator will treat current obligations as zero.</p> : (
-                <div className="space-y-2">
-                  {obligations.map((item) => <div key={item.id} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_130px_1fr_auto] sm:items-center">
-                    <div className="font-medium text-sm">{item.name}</div><div className="text-sm">{money(Number(item.emi) || 0)} / month</div>
-                    <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={item.excludeFromComparison} onChange={(e) => setObligations((all) => all.map((x) => x.id === item.id ? { ...x, excludeFromComparison: e.target.checked } : x))} />Exclude in comparison</label>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${item.name}`} onClick={() => setObligations((all) => all.filter((x) => x.id !== item.id))}><Trash2 className="size-4" /></Button>
-                  </div>)}
-                  <div className="flex justify-between border-t pt-3 text-sm font-semibold"><span>Total existing monthly obligations</span><span>{money(allObligations)}</span></div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="no-print">
-            <CardHeader><CardTitle className="text-base">Interest rate & tenure</CardTitle></CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div><label className={labelClass}>Loan type *</label><select className={fieldClass} value={loanType} onChange={(e) => setLoanType(e.target.value)}>{LOAN_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>
+              <div><label className={labelClass}>Product *</label><select className={fieldClass} value={product} onChange={(e) => setProduct(e.target.value as "Retail" | "MSME")}><option>Retail</option><option>MSME</option></select></div>
+              {product === "MSME" && <div><label className={labelClass}>MSME FOIR / obligation cap (%)</label><input className={fieldClass} type="number" min="0" max="100" value={msmeFoir} onChange={(e) => setMsmeFoir(e.target.value)} /></div>}
               <div><label className={labelClass}>Annual interest rate (%)</label><input className={fieldClass} type="number" min="0" max="50" step="0.01" value={rate} onChange={(e) => setRate(e.target.value)} /></div>
-              <div><label className={labelClass}>Loan tenure (years)</label><input className={fieldClass} type="number" min="1" max="40" value={tenure} onChange={(e) => setTenure(e.target.value)} /></div>
+              <div><label className={labelClass}>Tenure (years)</label><input className={fieldClass} type="number" min="1" max="40" value={tenure} onChange={(e) => setTenure(e.target.value)} /></div>
+            </CardContent>
+          </Card>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+            <div><h2 className="text-lg font-semibold">Applicants ({applicants.length})</h2><p className="text-sm text-muted-foreground">Enter each applicant's own ITR income and existing monthly EMIs.</p></div>
+            <Button onClick={addApplicant}><Plus className="mr-2 size-4" />Add co-applicant</Button>
+          </div>
+
+          {applicants.map((a, index) => {
+            const calc = assessed.find((x) => x.id === a.id)!;
+            const [unused] = [0]; void unused;
+            return <ApplicantCard key={a.id} applicant={a} index={index} years={years} calc={calc}
+              onChange={(patch) => updateApplicant(a.id, patch)}
+              onRemove={() => removeApplicant(a.id)}
+              onAddObligation={(name, emi) => addObligation(a.id, name, emi)}
+              onUpdateObligation={(oid, patch) => updateApplicant(a.id, { obligations: a.obligations.map((o) => o.id === oid ? { ...o, ...patch } : o) })}
+              onRemoveObligation={(oid) => updateApplicant(a.id, { obligations: a.obligations.filter((o) => o.id !== oid) })}
+              transferIn={supportReceived(a.id)} transferOut={supportProvided(a.id)}
+              standaloneAmount={principalFromEmi(calc.standaloneAvailable, annualRate, months)}
+              adjustedCapacity={netApplicantCapacity(calc)}
+              adjustedAmount={principalFromEmi(netApplicantCapacity(calc), annualRate, months)}
+              onIndividualReport={() => printReport(String(a.id))}
+            />;
+          })}
+
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Users className="size-5" />Joint applicant obligation adjustment</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-muted-foreground">The calculator first assesses each applicant's FOIR limit and own obligations. Any deficit is then covered by other applicants' unused eligible EMI capacity. The same surplus cannot be allocated twice.</p>
+              <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead><tr className="border-b text-left"><th className="p-2">Applicant</th><th className="p-2 text-right">FOIR limit</th><th className="p-2 text-right">Own EMI</th><th className="p-2 text-right">Deficit</th><th className="p-2 text-right">Support received</th><th className="p-2 text-right">Surplus given</th></tr></thead><tbody>
+                {assessed.map((a) => <tr key={a.id} className="border-b"><td className="p-2 font-medium">{a.name || `Applicant ${a.id}`}</td><td className="p-2 text-right">{money(a.cap)}</td><td className="p-2 text-right">{money(a.obligations)}</td><td className="p-2 text-right">{money(a.deficit)}</td><td className="p-2 text-right">{money(supportReceived(a.id))}</td><td className="p-2 text-right">{money(supportProvided(a.id))}</td></tr>)}
+              </tbody></table></div>
+              {transfers.length ? <div className="rounded-lg bg-muted/50 p-3 text-sm"><p className="mb-2 font-semibold">Capacity transfers</p>{transfers.map((t, i) => <p key={i}>{assessed.find((a) => a.id === t.fromId)?.name || "Applicant"} supports {assessed.find((a) => a.id === t.toId)?.name || "Applicant"} by {money(t.amount)} / month.</p>)}</div> : <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">No cross-applicant adjustment is required.</p>}
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader><CardTitle className="text-base">Eligibility comparison</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Combined joint eligibility</CardTitle></CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Combined average monthly income</p><p className="text-lg font-semibold">{money(totalIncome)}</p></div>
+              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Total obligation cap</p><p className="text-lg font-semibold">{money(totalCap)}</p></div>
+              <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Total existing obligations</p><p className="text-lg font-semibold">{money(totalObligations)}</p></div>
+              <div className="rounded-xl border p-4 sm:col-span-3"><p className="text-sm text-muted-foreground">Available EMI after obligation management</p><p className="text-2xl font-bold text-primary">{money(combinedAvailable)}</p><div className="mt-2 grid gap-2 sm:grid-cols-3 text-sm"><p>Combined eligible loan: <b>{money(combinedAmount)}</b></p><p>Estimated EMI: <b>{money(combinedEmi)}</b></p><p>Standalone capacity before transfers: <b>{money(totalStandaloneCapacity)}</b></p></div></div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-base">Joint eligibility scenarios</CardTitle></CardHeader>
             <CardContent className="grid gap-3 lg:grid-cols-3">
-              {scenarios.map((scenario) => <div key={scenario.key} className="rounded-xl border p-4">
-                <p className="text-sm font-semibold">{scenario.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{scenario.note}</p>
-                <div className="mt-4 space-y-2 text-sm">
-                  <div className="flex justify-between gap-2"><span className="text-muted-foreground">Obligations deducted</span><strong>{money(scenario.obligations)}</strong></div>
-                  <div className="flex justify-between gap-2"><span className="text-muted-foreground">Available EMI capacity</span><strong>{money(scenario.available)}</strong></div>
-                  <div className="border-t pt-3"><p className="text-xs text-muted-foreground">Indicative eligible loan amount</p><p className="text-xl font-bold text-primary">{money(scenario.amount)}</p></div>
-                  <div className="flex justify-between gap-2"><span className="text-muted-foreground">Estimated EMI</span><strong>{money(scenario.emi)}</strong></div>
-                </div>
-              </div>)}
+              {combinedScenarios.map((s) => <div key={s.key} className="rounded-xl border p-4"><p className="text-sm font-semibold">{s.title}</p><p className="mt-1 text-xs text-muted-foreground">{s.note}</p><div className="mt-4 space-y-2 text-sm"><div className="flex justify-between gap-2"><span>Obligations counted</span><b>{money(s.obligations)}</b></div><div className="flex justify-between gap-2"><span>Available EMI</span><b>{money(s.available)}</b></div><div className="border-t pt-3"><p className="text-xs text-muted-foreground">Indicative eligible loan</p><p className="text-xl font-bold text-primary">{money(s.amount)}</p></div><div className="flex justify-between gap-2"><span>Estimated EMI</span><b>{money(s.emi)}</b></div></div></div>)}
             </CardContent>
           </Card>
         </div>
 
-        <aside className="space-y-4">
-          <Card className="no-print xl:sticky xl:top-20">
-            <CardHeader><CardTitle className="text-base">Prepare client report</CardTitle></CardHeader>
+        <aside className="space-y-4 no-print">
+          <Card className="xl:sticky xl:top-20">
+            <CardHeader><CardTitle className="text-base">Client reports</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-sm text-muted-foreground">Generate a print-ready eligibility assessment with customer details, ITR summary, obligation table, calculation assumptions and all three eligibility scenarios.</p>
-              <Button className="w-full" onClick={printReport}><FileDown className="mr-2 size-4" />Prepare / Save as PDF</Button>
-              <p className="text-xs text-muted-foreground">In the print dialog, choose “Save as PDF”. The report is generated in your browser and is not submitted to a lender.</p>
+              {assessed.map((a) => <Button key={a.id} variant="outline" className="w-full justify-start" onClick={() => printReport(String(a.id))}><FileDown className="mr-2 size-4" />Individual: {a.name || `Applicant ${a.id}`}</Button>)}
+              <Button className="w-full" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined joint report</Button>
+              <p className="text-xs text-muted-foreground">Each report opens the browser print dialog. Select “Save as PDF”. Individual reports show that applicant's own income, obligations and standalone eligibility, plus any joint-support adjustment. The combined report shows all applicants and the final adjusted eligibility.</p>
             </CardContent>
           </Card>
-          <Card className="no-print">
+          <Card>
             <CardHeader><CardTitle className="text-base">Calculation rules</CardTitle></CardHeader>
             <CardContent className="space-y-2 text-sm text-muted-foreground">
-              <p><strong className="text-foreground">Retail:</strong> 60% obligation cap when average monthly income is above ₹75,000; otherwise 50%.</p>
-              <p><strong className="text-foreground">MSME:</strong> Editable obligation cap; apply the selected bank's policy.</p>
-              <p>Eligible principal is calculated as the present value of the available monthly EMI capacity at the entered interest rate and tenure.</p>
-              <p>All results are indicative and subject to lender underwriting, property valuation, legal checks and credit approval.</p>
+              <p><b className="text-foreground">Retail:</b> 60% FOIR above ₹75,000 average monthly income; 50% at or below ₹75,000.</p>
+              <p><b className="text-foreground">MSME:</b> editable FOIR percentage; confirm selected bank policy.</p>
+              <p>Individual eligibility is calculated before joint support. Joint support uses only another applicant's unused capacity after their own obligations.</p>
+              <p>Indicative only; subject to lender policy, income verification, credit checks, property valuation and approval.</p>
             </CardContent>
           </Card>
         </aside>
       </div>
 
-      <section className="report-print hidden print:block">
-        <header className="border-b-2 border-slate-800 pb-4">
-          <div className="flex items-center justify-between gap-4">
-            <div><div className="text-2xl font-black tracking-wide text-slate-900">SCORECARE</div><div className="text-xs font-semibold tracking-[0.22em] text-slate-600">SOLUTIONS</div><p className="mt-1 text-xs text-slate-500">Credit & Financial Assistance</p></div>
-            <div className="text-right text-xs text-slate-600"><p>Mortgage Loan Eligibility Assessment</p><p>Generated: {new Date().toLocaleString("en-IN")}</p></div>
-          </div>
-        </header>
-        <h1 className="mt-5 text-xl font-bold">Mortgage Loan Eligibility Report</h1>
-        <p className="mt-1 text-xs text-slate-500">Indicative assessment only · Confidential client document</p>
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <p><b>Customer:</b> {customerName || "—"}</p><p><b>Mobile:</b> {mobile || "—"}</p>
-          <p><b>Bank:</b> {selectedBank}</p><p><b>Loan type:</b> {loanType}</p><p><b>Product:</b> {product}</p><p><b>Interest / Tenure:</b> {annualRate}% / {tenure} years</p>
-        </div>
-        <h2 className="mt-6 border-b pb-2 font-bold">Income assessment</h2>
-        <table className="mt-2 w-full border-collapse text-sm"><tbody>
-          <tr><td className="border p-2">ITR income FY {years[0]}</td><td className="border p-2 text-right">{money(annualOne)}</td></tr>
-          <tr><td className="border p-2">ITR income FY {years[1]}</td><td className="border p-2 text-right">{money(annualTwo)}</td></tr>
-          <tr><td className="border p-2">Combined two-year income</td><td className="border p-2 text-right">{money(combined)}</td></tr>
-          <tr><td className="border p-2">Average annual income</td><td className="border p-2 text-right">{money(averageAnnual)}</td></tr>
-          <tr><td className="border p-2">Average monthly income</td><td className="border p-2 text-right">{money(averageMonthly)}</td></tr>
-          <tr><td className="border p-2">Obligation cap / FOIR</td><td className="border p-2 text-right">{foir}% ({money(obligationCap)})</td></tr>
-        </tbody></table>
-        <h2 className="mt-6 border-b pb-2 font-bold">Existing obligations</h2>
-        <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border bg-slate-100 p-2 text-left">Loan name</th><th className="border bg-slate-100 p-2 text-right">Monthly EMI</th><th className="border bg-slate-100 p-2 text-center">Excluded in comparison</th></tr></thead><tbody>
-          {obligations.length ? obligations.map((item) => <tr key={item.id}><td className="border p-2">{item.name}</td><td className="border p-2 text-right">{money(Number(item.emi) || 0)}</td><td className="border p-2 text-center">{item.excludeFromComparison ? "Yes" : "No"}</td></tr>) : <tr><td className="border p-2" colSpan={3}>No existing obligations declared.</td></tr>}
-          <tr><td className="border p-2 font-bold">Total monthly obligations</td><td className="border p-2 text-right font-bold">{money(allObligations)}</td><td className="border p-2"></td></tr>
-        </tbody></table>
-        <h2 className="mt-6 border-b pb-2 font-bold">Loan eligibility comparison</h2>
-        <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border bg-slate-100 p-2 text-left">Scenario</th><th className="border bg-slate-100 p-2 text-right">Obligations</th><th className="border bg-slate-100 p-2 text-right">EMI capacity</th><th className="border bg-slate-100 p-2 text-right">Eligible loan</th><th className="border bg-slate-100 p-2 text-right">Estimated EMI</th></tr></thead><tbody>
-          {scenarios.map((scenario) => <tr key={scenario.key}><td className="border p-2">{scenario.title}</td><td className="border p-2 text-right">{money(scenario.obligations)}</td><td className="border p-2 text-right">{money(scenario.available)}</td><td className="border p-2 text-right font-bold">{money(scenario.amount)}</td><td className="border p-2 text-right">{money(scenario.emi)}</td></tr>)}
-        </tbody></table>
-        <div className="mt-6 rounded border p-3 text-xs text-slate-600"><b>Important:</b> This report is an indicative calculation based on income and obligations entered by the user. It is not a loan sanction, commitment, credit decision or guarantee of approval. Actual eligibility is determined solely by the selected lender after its credit, income, property, legal and valuation checks. MSME obligation cap must be verified against the bank's current policy.</div>
+      {assessed.map((a) => {
+        const standalone = principalFromEmi(a.standaloneAvailable, annualRate, months);
+        const adjusted = netApplicantCapacity(a);
+        const adjustedLoan = principalFromEmi(adjusted, annualRate, months);
+        return <section key={a.id} className="report-print hidden print:block" data-active={printMode === String(a.id) ? "true" : "false"}>
+          {reportHeader("Individual Applicant Assessment")}
+          <h1 className="mt-5 text-xl font-bold">Individual Mortgage Eligibility Report</h1>
+          <p className="mt-1 text-xs text-slate-500">Confidential · Indicative assessment only</p>
+          <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p><b>Applicant:</b> {a.name}</p><p><b>Relationship:</b> {a.relation}</p><p><b>Mobile:</b> {a.mobile || "—"}</p><p><b>Bank:</b> {selectedBank}</p><p><b>Loan type:</b> {loanType}</p><p><b>Product:</b> {product}</p><p><b>Rate / Tenure:</b> {annualRate}% / {tenure} years</p></div>
+          <h2 className="mt-5 border-b pb-2 font-bold">Applicant income assessment</h2>
+          <table className="mt-2 w-full border-collapse text-sm"><tbody>
+            <tr><td className="border p-2">ITR FY {years[0]}</td><td className="border p-2 text-right">{money(a.first)}</td></tr><tr><td className="border p-2">ITR FY {years[1]}</td><td className="border p-2 text-right">{money(a.second)}</td></tr><tr><td className="border p-2">Combined two-year income</td><td className="border p-2 text-right">{money(a.combinedIncome)}</td></tr><tr><td className="border p-2">Average monthly income</td><td className="border p-2 text-right">{money(a.averageMonthly)}</td></tr><tr><td className="border p-2">FOIR / obligation cap</td><td className="border p-2 text-right">{a.foir}% / {money(a.cap)}</td></tr>
+          </tbody></table>
+          <h2 className="mt-5 border-b pb-2 font-bold">Applicant obligations & adjustment</h2>
+          <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Loan</th><th className="border p-2 text-right">Monthly EMI</th></tr></thead><tbody>{a.obligations.length ? a.obligations.map((o) => <tr key={o.id}><td className="border p-2">{o.name}</td><td className="border p-2 text-right">{money(Number(o.emi) || 0)}</td></tr>) : <tr><td className="border p-2" colSpan={2}>No existing obligations declared.</td></tr>}<tr><td className="border p-2 font-bold">Total own obligations</td><td className="border p-2 text-right font-bold">{money(a.obligations)}</td></tr></tbody></table>
+          <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p>Own FOIR deficit: <b>{money(a.deficit)}</b></p><p>Joint support received: <b>{money(supportReceived(a.id))}</b></p><p>Unused capacity given to co-applicants: <b>{money(supportProvided(a.id))}</b></p><p>Remaining own capacity after support: <b>{money(adjusted)}</b></p></div>
+          <h2 className="mt-5 border-b pb-2 font-bold">Individual eligibility</h2>
+          <table className="mt-2 w-full border-collapse text-sm"><tbody><tr><td className="border p-2">Standalone available EMI capacity</td><td className="border p-2 text-right">{money(a.standaloneAvailable)}</td></tr><tr><td className="border p-2">Standalone eligible loan amount</td><td className="border p-2 text-right font-bold">{money(standalone)}</td></tr><tr><td className="border p-2">Net capacity after joint support contribution</td><td className="border p-2 text-right">{money(adjusted)}</td></tr><tr><td className="border p-2">Indicative loan value of remaining capacity</td><td className="border p-2 text-right font-bold">{money(adjustedLoan)}</td></tr></tbody></table>
+          <p className="mt-5 rounded border p-3 text-xs text-slate-600"><b>Important:</b> This is an indicative calculation, not a loan sanction or approval. Joint support is a mathematical assessment and may be subject to lender rules on co-applicant income, liability and repayment capacity.</p>
+          <footer className="mt-8 border-t pt-3 text-xs text-slate-500">ScoreCare Solutions · Opp. of State Bank of India, Dhemaji Branch, Dhemaji – 787057 · Ph: 8876296246 · scorecare.in</footer>
+        </section>;
+      })}
+
+      <section className="report-print hidden print:block" data-active={printMode === "combined" ? "true" : "false"}>
+        {reportHeader("Joint Mortgage Eligibility Assessment")}
+        <h1 className="mt-5 text-xl font-bold">Combined Joint Mortgage Eligibility Report</h1>
+        <p className="mt-1 text-xs text-slate-500">Confidential · Indicative assessment only</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p><b>Bank:</b> {selectedBank}</p><p><b>Loan type:</b> {loanType}</p><p><b>Product:</b> {product}</p><p><b>Interest / Tenure:</b> {annualRate}% / {tenure} years</p><p><b>Number of applicants:</b> {assessed.length}</p></div>
+        <h2 className="mt-5 border-b pb-2 font-bold">Applicant-wise income & obligations</h2>
+        <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border bg-slate-100 p-2 text-left">Applicant</th><th className="border bg-slate-100 p-2 text-right">Avg. monthly income</th><th className="border bg-slate-100 p-2 text-right">FOIR cap</th><th className="border bg-slate-100 p-2 text-right">Own obligations</th><th className="border bg-slate-100 p-2 text-right">Deficit</th><th className="border bg-slate-100 p-2 text-right">Support in</th><th className="border bg-slate-100 p-2 text-right">Support out</th></tr></thead><tbody>{assessed.map((a) => <tr key={a.id}><td className="border p-2">{a.name} ({a.relation})</td><td className="border p-2 text-right">{money(a.averageMonthly)}</td><td className="border p-2 text-right">{money(a.cap)}</td><td className="border p-2 text-right">{money(a.obligations)}</td><td className="border p-2 text-right">{money(a.deficit)}</td><td className="border p-2 text-right">{money(supportReceived(a.id))}</td><td className="border p-2 text-right">{money(supportProvided(a.id))}</td></tr>)}</tbody></table>
+        <h2 className="mt-5 border-b pb-2 font-bold">Capacity transfer details</h2>
+        {transfers.length ? <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Capacity provider</th><th className="border p-2 text-left">Applicant supported</th><th className="border p-2 text-right">Monthly capacity transferred</th></tr></thead><tbody>{transfers.map((t, i) => <tr key={i}><td className="border p-2">{assessed.find((a) => a.id === t.fromId)?.name}</td><td className="border p-2">{assessed.find((a) => a.id === t.toId)?.name}</td><td className="border p-2 text-right">{money(t.amount)}</td></tr>)}</tbody></table> : <p className="mt-2 text-sm">No cross-applicant capacity transfer required.</p>}
+        <h2 className="mt-5 border-b pb-2 font-bold">Final joint eligibility summary</h2>
+        <table className="mt-2 w-full border-collapse text-sm"><tbody><tr><td className="border p-2">Combined average monthly income</td><td className="border p-2 text-right">{money(totalIncome)}</td></tr><tr><td className="border p-2">Combined FOIR cap</td><td className="border p-2 text-right">{money(totalCap)}</td></tr><tr><td className="border p-2">Total existing obligations</td><td className="border p-2 text-right">{money(totalObligations)}</td></tr><tr><td className="border p-2">Total FOIR deficits before transfers</td><td className="border p-2 text-right">{money(totalDeficit)}</td></tr><tr><td className="border p-2">Total unused capacity before transfers</td><td className="border p-2 text-right">{money(totalSurplus)}</td></tr><tr><td className="border p-2 font-bold">Final available EMI capacity</td><td className="border p-2 text-right font-bold">{money(combinedAvailable)}</td></tr><tr><td className="border p-2 font-bold">Indicative eligible loan amount</td><td className="border p-2 text-right font-bold">{money(combinedAmount)}</td></tr><tr><td className="border p-2">Estimated EMI</td><td className="border p-2 text-right">{money(combinedEmi)}</td></tr></tbody></table>
+        <p className="mt-5 rounded border p-3 text-xs text-slate-600"><b>Important:</b> This report is an indicative mathematical assessment based on the details entered. It is not a loan sanction, commitment or guarantee. Lenders may restrict co-applicant income aggregation or cross-obligation treatment; actual eligibility depends on the selected bank's current policy, applicant relationships, credit assessment, income verification, property valuation and legal checks. Confirm acceptance of joint income and obligations with the lender before relying on this estimate.</p>
         <footer className="mt-8 border-t pt-3 text-xs text-slate-500">ScoreCare Solutions · Opp. of State Bank of India, Dhemaji Branch, Dhemaji – 787057 · Ph: 8876296246 · scorecare.in</footer>
       </section>
 
@@ -249,11 +273,40 @@ export default function MortgageLoanCalculatorPage() {
           @page { size: A4; margin: 14mm; }
           body { background: #fff !important; color: #111827 !important; }
           body * { visibility: hidden !important; }
-          .report-print, .report-print * { visibility: visible !important; }
-          .report-print { display: block !important; position: absolute; inset: 0; width: 100%; color: #111827; font-size: 10pt; }
+          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
+          .report-print[data-active="true"] { display: block !important; position: absolute; inset: 0; width: 100%; color: #111827; font-size: 10pt; }
           .no-print { display: none !important; }
         }
       `}</style>
     </div>
   );
+}
+
+function ApplicantCard({ applicant, index, years, calc, onChange, onRemove, onAddObligation, onUpdateObligation, onRemoveObligation, transferIn, transferOut, standaloneAmount, adjustedCapacity, adjustedAmount, onIndividualReport }: {
+  applicant: Applicant; index: number; years: string[]; calc: { averageMonthly: number; averageAnnual: number; combinedIncome: number; foir: number; cap: number; obligations: number; deficit: number; surplus: number; standaloneAvailable: number };
+  onChange: (patch: Partial<Applicant>) => void; onRemove: () => void; onAddObligation: (name: string, emi: string) => void;
+  onUpdateObligation: (id: number, patch: Partial<Obligation>) => void; onRemoveObligation: (id: number) => void;
+  transferIn: number; transferOut: number; standaloneAmount: number; adjustedCapacity: number; adjustedAmount: number; onIndividualReport: () => void;
+}) {
+  const [loanName, setLoanName] = React.useState("");
+  const [loanEmi, setLoanEmi] = React.useState("");
+  return <Card>
+    <CardHeader><div className="flex flex-wrap items-center justify-between gap-2"><CardTitle className="text-base">{index === 0 ? "Primary applicant" : `Co-applicant ${index}`}</CardTitle><div className="flex gap-2"><Button variant="outline" size="sm" onClick={onIndividualReport}><FileDown className="mr-1 size-4" />Individual report</Button>{index > 0 && <Button variant="ghost" size="icon" onClick={onRemove} aria-label="Remove applicant"><Trash2 className="size-4" /></Button>}</div></div></CardHeader>
+    <CardContent className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><label className={labelClass}>Applicant full name *</label><input className={fieldClass} value={applicant.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="Full name" /></div>
+        <div><label className={labelClass}>Relationship</label><select className={fieldClass} value={applicant.relation} onChange={(e) => onChange({ relation: e.target.value })}>{["Primary Applicant", "Father", "Mother", "Son", "Daughter", "Spouse", "Brother", "Sister", "Business Partner", "Other Co-applicant"].map((r) => <option key={r}>{r}</option>)}</select></div>
+        <div><label className={labelClass}>Mobile number</label><input className={fieldClass} inputMode="numeric" maxLength={10} value={applicant.mobile} onChange={(e) => onChange({ mobile: e.target.value.replace(/\\D/g, "").slice(0, 10) })} placeholder="10-digit mobile" /></div>
+      </div>
+      <div><h3 className="mb-2 text-sm font-semibold">Two-year ITR income</h3><div className="grid gap-3 sm:grid-cols-2">
+        <div><label className={labelClass}>FY {years[0]} income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.incomeOne} onChange={(e) => onChange({ incomeOne: e.target.value })} /></div>
+        <div><label className={labelClass}>FY {years[1]} income (₹)</label><input className={fieldClass} type="number" min="0" value={applicant.incomeTwo} onChange={(e) => onChange({ incomeTwo: e.target.value })} /></div>
+      </div></div>
+      <div className="grid gap-2 sm:grid-cols-4"><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Average monthly income</p><p className="font-semibold">{money(calc.averageMonthly)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">FOIR / EMI cap ({calc.foir}%)</p><p className="font-semibold">{money(calc.cap)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Own obligations</p><p className="font-semibold">{money(calc.obligations)}</p></div><div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Own surplus / deficit</p><p className={calc.deficit > 0 ? "font-semibold text-destructive" : "font-semibold text-emerald-700"}>{calc.deficit > 0 ? `Deficit ${money(calc.deficit)}` : money(calc.surplus)}</p></div></div>
+      <div className="space-y-2"><h3 className="text-sm font-semibold">Existing monthly loan obligations</h3><div className="grid gap-2 sm:grid-cols-[1fr_180px_auto]"><input className={fieldClass} value={loanName} onChange={(e) => setLoanName(e.target.value)} placeholder="Loan name (e.g. Personal Loan)" /><input className={fieldClass} type="number" min="0" value={loanEmi} onChange={(e) => setLoanEmi(e.target.value)} placeholder="Monthly EMI (₹)" /><Button onClick={() => { onAddObligation(loanName, loanEmi); if (loanName.trim() && Number(loanEmi) > 0) { setLoanName(""); setLoanEmi(""); } }}><Plus className="mr-1 size-4" />Add EMI</Button></div>
+        {applicant.obligations.map((o) => <div key={o.id} className="grid gap-2 rounded-lg border p-2 sm:grid-cols-[1fr_130px_1fr_auto] sm:items-center"><span className="text-sm font-medium">{o.name}</span><span className="text-sm">{money(Number(o.emi) || 0)} / month</span><label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={o.excludeFromComparison} onChange={(e) => onUpdateObligation(o.id, { excludeFromComparison: e.target.checked })} />Exclude in comparison</label><Button variant="ghost" size="icon" onClick={() => onRemoveObligation(o.id)} aria-label="Remove obligation"><Trash2 className="size-4" /></Button></div>)}
+      </div>
+      <div className="rounded-lg border p-3 text-sm"><p className="font-semibold">Joint adjustment for this applicant</p><div className="mt-2 grid gap-2 sm:grid-cols-3"><p>Support received: <b>{money(transferIn)}</b></p><p>Surplus provided: <b>{money(transferOut)}</b></p><p>Remaining EMI capacity: <b>{money(adjustedCapacity)}</b></p></div><p className="mt-2 text-xs text-muted-foreground">Standalone eligible loan: {money(standaloneAmount)} · Indicative adjusted capacity loan value: {money(adjustedAmount)}</p></div>
+    </CardContent>
+  </Card>;
 }
