@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Calculator, FileDown, Plus, Printer, Trash2, Users } from "lucide-react";
+import Link from "next/link";
+import { Calculator, FileDown, FolderOpen, Plus, Printer, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,8 @@ import { PageHeader } from "@/components/dashboard/shared";
 type Obligation = { id: number; name: string; emi: string; excludeFromComparison: boolean };
 type Applicant = { id: number; name: string; relation: string; mobile: string; incomeOne: string; incomeTwo: string; obligations: Obligation[] };
 type Transfer = { fromId: number; toId: number; amount: number };
+type SavedMortgageCalculation = { id: string; title: string; savedAt: string; mode: string; bank: string; otherBank: string; loanType: string; product: "Retail" | "MSME"; msmeFoir: string; rate: string; tenure: string; applicants: Applicant[]; summary: { eligibleLoan: number; estimatedEmi: number; applicantCount: number } };
+const SAVED_CALCULATIONS_KEY = "scorecare:mortgage-calculations:v1";
 const BANKS = ["State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "Punjab National Bank", "Bank of Baroda", "Canara Bank", "Union Bank of India", "Assam Gramin Vikash Bank", "Other / Not Listed"];
 const LOAN_TYPES = ["Home Loan", "Loan Against Property (LAP)", "Commercial Property Loan", "Mortgage Balance Transfer", "Mortgage Balance Transfer + Top-up"];
 const fieldClass = "h-11 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -48,6 +51,7 @@ export default function MortgageLoanCalculatorPage() {
   const [tenure, setTenure] = React.useState("15");
   const [applicants, setApplicants] = React.useState<Applicant[]>([makeApplicant(1, "Primary Applicant")]);
   const [printMode, setPrintMode] = React.useState<string | null>(null);
+  const [savedCount, setSavedCount] = React.useState(0);
 
   const updateApplicant = (id: number, patch: Partial<Applicant>) =>
     setApplicants((all) => all.map((a) => a.id === id ? { ...a, ...patch } : a));
@@ -117,8 +121,39 @@ export default function MortgageLoanCalculatorPage() {
   const combinedAmount = principalFromEmi(combinedAvailable, annualRate, months);
   const combinedEmi = emiForPrincipal(combinedAmount, annualRate, months);
 
+  const saveCalculation = (mode: string) => {
+    if (applicants.some((a) => !a.name.trim())) return toast.error("Enter a name for every applicant before saving.");
+    try {
+      const existing = JSON.parse(window.localStorage.getItem(SAVED_CALCULATIONS_KEY) || "[]") as SavedMortgageCalculation[];
+      const primaryName = applicants[0]?.name?.trim() || "Untitled client";
+      const eligibleLoan = mode === "combined" ? combinedAmount : principalFromEmi(assessed.find((a) => String(a.id) === mode)?.standaloneAvailable || 0, annualRate, months);
+      const record: SavedMortgageCalculation = { id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()), title: primaryName + " · " + loanType, savedAt: new Date().toISOString(), mode, bank: selectedBank, otherBank, loanType, product, msmeFoir, rate, tenure, applicants: JSON.parse(JSON.stringify(applicants)) as Applicant[], summary: { eligibleLoan, estimatedEmi: mode === "combined" ? combinedEmi : 0, applicantCount: applicants.length } };
+      const next = [record, ...existing.filter((item) => item.id !== record.id)];
+      window.localStorage.setItem(SAVED_CALCULATIONS_KEY, JSON.stringify(next));
+      setSavedCount(next.length);
+      toast.success("Calculation saved. You can reopen it from Saved Calculations.");
+    } catch { toast.error("Could not save this calculation in this browser."); }
+  };
+
+  React.useEffect(() => {
+    try {
+      const all = JSON.parse(window.localStorage.getItem(SAVED_CALCULATIONS_KEY) || "[]") as SavedMortgageCalculation[];
+      setSavedCount(all.length);
+      const savedId = new URLSearchParams(window.location.search).get("saved");
+      if (!savedId) return;
+      const saved = all.find((item) => item.id === savedId);
+      if (!saved) { toast.error("Saved calculation was not found in this browser."); return; }
+      setBank(BANKS.includes(saved.bank) ? saved.bank : "Other / Not Listed");
+      setOtherBank(saved.otherBank || (BANKS.includes(saved.bank) ? "" : saved.bank));
+      setLoanType(saved.loanType); setProduct(saved.product); setMsmeFoir(saved.msmeFoir); setRate(saved.rate); setTenure(saved.tenure);
+      setApplicants(saved.applicants.map((a) => ({ ...a, obligations: [...(a.obligations || [])] })));
+      toast.success("Reopened " + saved.title);
+    } catch { toast.error("Saved calculation data could not be read."); }
+  }, []);
+
   const printReport = (mode: string) => {
     if (applicants.some((a) => !a.name.trim())) return toast.error("Enter a name for every applicant before preparing reports.");
+    saveCalculation(mode);
     setPrintMode(mode);
     window.setTimeout(async () => { try { if (document.fonts?.ready) await document.fonts.ready; } catch {} window.print(); }, 350);
   };
@@ -140,7 +175,7 @@ export default function MortgageLoanCalculatorPage() {
   return (
     <div className="w-full min-w-0 space-y-5 overflow-x-hidden">
       <div className="no-print">
-        <PageHeader title="Mortgage Loan Calculator" description="Individual and joint mortgage eligibility with applicant-wise obligation sharing." actions={<Button variant="outline" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined report</Button>} />
+        <PageHeader title="Mortgage Loan Calculator" description="Individual and joint mortgage eligibility with applicant-wise obligation sharing." actions={<><Button asChild variant="outline"><Link href="/dashboard/admin/mortgage-calculator/saved"><FolderOpen className="mr-2 size-4" />Saved calculations ({savedCount})</Link></Button><Button variant="outline" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined report</Button></>} />
       </div>
 
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
