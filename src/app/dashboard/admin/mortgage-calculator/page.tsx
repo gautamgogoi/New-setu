@@ -178,7 +178,7 @@ export default function MortgageLoanCalculatorPage() {
         <PageHeader title="Mortgage Loan Calculator" description="Individual and joint mortgage eligibility with applicant-wise obligation sharing." actions={<><Button asChild variant="outline"><Link href="/dashboard/admin/mortgage-calculator/saved"><FolderOpen className="mr-2 size-4" />Saved calculations ({savedCount})</Link></Button><Button variant="outline" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined report</Button></>} />
       </div>
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="no-print grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
           <Card className="no-print">
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Calculator className="size-5" />Loan selection</CardTitle></CardHeader>
@@ -271,7 +271,7 @@ export default function MortgageLoanCalculatorPage() {
         const adjustedLoan = principalFromEmi(adjusted, annualRate, months);
         return <section key={a.id} className="report-print hidden print:block" data-active={printMode === String(a.id) ? "true" : "false"}>
           {reportHeader("Individual Applicant Assessment")}
-          <section className="report-cover mt-5 flex min-h-[250mm] flex-col justify-between border-2 border-slate-200 p-8">
+          <section className="report-cover mt-5 flex min-h-[220mm] flex-col justify-between border-2 border-slate-200 p-8">
             <div><p className="text-xs font-bold uppercase tracking-[0.28em] text-blue-700">ScoreCare Solutions</p><h1 className="mt-10 text-4xl font-black leading-tight text-slate-900">Mortgage Loan<br/>Eligibility Report</h1><p className="mt-4 text-base text-slate-600">Individual applicant assessment and indicative repayment capacity.</p><div className="mt-12 grid grid-cols-2 gap-5 text-sm"><p><b>Applicant</b><br/>{a.name}</p><p><b>Relationship</b><br/>{a.relation}</p><p><b>Mobile</b><br/>{a.mobile || "Not provided"}</p><p><b>Bank</b><br/>{selectedBank}</p><p><b>Loan type</b><br/>{loanType}</p><p><b>Product</b><br/>{product}</p><p><b>Interest / Tenure</b><br/>{annualRate}% · {tenure} years</p><p><b>Report date</b><br/>{new Date().toLocaleDateString("en-IN")}</p></div></div>
             <div className="border-t border-slate-300 pt-4 text-xs text-slate-600">Prepared by ScoreCare Solutions · Opp. SBI, Dhemaji Branch, Dhemaji – 787057 · 8876296246 · scorecare.in<br/>CONFIDENTIAL CLIENT DOCUMENT</div>
           </section>
@@ -302,7 +302,7 @@ export default function MortgageLoanCalculatorPage() {
 
       <section className="report-print hidden print:block" data-active={printMode === "combined" ? "true" : "false"}>
         {reportHeader("Joint Mortgage Eligibility Assessment")}
-        <section className="report-cover mt-5 flex min-h-[250mm] flex-col justify-between border-2 border-slate-200 p-8">
+        <section className="report-cover mt-5 flex min-h-[220mm] flex-col justify-between border-2 border-slate-200 p-8">
           <div><p className="text-xs font-bold uppercase tracking-[0.28em] text-blue-700">ScoreCare Solutions</p><h1 className="mt-10 text-4xl font-black leading-tight text-slate-900">Joint Mortgage<br/>Eligibility Report</h1><p className="mt-4 text-base text-slate-600">Combined applicant assessment, liability adjustment and indicative loan eligibility.</p><div className="mt-12 grid grid-cols-2 gap-5 text-sm"><p><b>Primary applicant</b><br/>{assessed[0]?.name || "Not entered"}</p><p><b>Number of applicants</b><br/>{assessed.length}</p><p><b>Bank</b><br/>{selectedBank}</p><p><b>Loan type</b><br/>{loanType}</p><p><b>Product</b><br/>{product}</p><p><b>Interest / Tenure</b><br/>{annualRate}% · {tenure} years</p><p><b>Report date</b><br/>{new Date().toLocaleDateString("en-IN")}</p><p><b>Report reference</b><br/>SCS-JOINT-{new Date().toISOString().slice(0,10).replace(/-/g,"")}</p></div></div>
           <div className="border-t border-slate-300 pt-4 text-xs text-slate-600">Prepared by ScoreCare Solutions · Opp. SBI, Dhemaji Branch, Dhemaji – 787057 · 8876296246 · scorecare.in<br/>CONFIDENTIAL CLIENT DOCUMENT</div>
         </section>
@@ -331,11 +331,11 @@ export default function MortgageLoanCalculatorPage() {
         @media print {
           @page { size: A4; margin: 13mm; }
           html, body { background: #fff !important; color: #111827 !important; width: 100% !important; overflow: visible !important; }
-          body * { visibility: hidden !important; }
+          .no-print { display: none !important; }
           .report-print { display: none !important; }
-          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
           .report-print[data-active="true"] { display: block !important; position: static !important; inset: auto !important; width: 100% !important; color: #111827 !important; font-size: 9.5pt !important; }
-          .report-cover { min-height: 250mm !important; page-break-after: always !important; break-after: page !important; border: 0 !important; }
+          .report-print[data-active="true"] * { visibility: visible !important; }
+          .report-cover { min-height: 220mm !important; page-break-after: always !important; break-after: page !important; border: 0 !important; }
           .report-print h1, .report-print h2 { break-after: avoid !important; page-break-after: avoid !important; }
           .report-print table { width: 100% !important; border-collapse: collapse !important; }
           .report-print tr { break-inside: avoid !important; page-break-inside: avoid !important; }
