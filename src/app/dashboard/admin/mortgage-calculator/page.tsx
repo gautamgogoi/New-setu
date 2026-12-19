@@ -68,13 +68,20 @@ export default function MortgageLoanCalculatorPage() {
   const annualRate = Math.max(0, Number(rate) || 0);
   const months = Math.max(0, Math.floor(Number(tenure) || 0) * 12);
 
+  // Retail FOIR tier is determined from the combined average monthly income of all applicants.
+  const combinedAverageMonthlyIncome = applicants.reduce((sum, a) => {
+    const first = Math.max(0, Number(a.incomeOne) || 0);
+    const second = Math.max(0, Number(a.incomeTwo) || 0);
+    return sum + (first + second) / 24;
+  }, 0);
+
   const assessed = applicants.map((a) => {
     const first = Math.max(0, Number(a.incomeOne) || 0);
     const second = Math.max(0, Number(a.incomeTwo) || 0);
     const combinedIncome = first + second;
     const averageAnnual = combinedIncome / 2;
     const averageMonthly = averageAnnual / 12;
-    const foir = product === "Retail" ? (averageMonthly > 75000 ? 60 : 50) : Math.min(100, Math.max(0, Number(msmeFoir) || 0));
+    const foir = product === "Retail" ? (combinedAverageMonthlyIncome > 75000 ? 60 : 50) : Math.min(100, Math.max(0, Number(msmeFoir) || 0));
     const cap = averageMonthly * foir / 100;
     const obligations = a.obligations.reduce((sum, o) => sum + Math.max(0, Number(o.emi) || 0), 0);
     const excluded = a.obligations.filter((o) => o.excludeFromComparison).reduce((sum, o) => sum + Math.max(0, Number(o.emi) || 0), 0);
@@ -322,7 +329,7 @@ export default function MortgageLoanCalculatorPage() {
         <h2 className="mt-5 border-b pb-2 font-bold">Joint eligibility scenario comparison</h2>
         <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Scenario</th><th className="border p-2 text-right">Obligations</th><th className="border p-2 text-right">Available EMI</th><th className="border p-2 text-right">Indicative loan</th><th className="border p-2 text-right">Estimated EMI</th></tr></thead><tbody>{combinedScenarios.map((s) => <tr key={s.key}><td className="border p-2">{s.title}</td><td className="border p-2 text-right">{money(s.obligations)}</td><td className="border p-2 text-right">{money(s.available)}</td><td className="border p-2 text-right">{money(s.amount)}</td><td className="border p-2 text-right">{money(s.emi)}</td></tr>)}</tbody></table>
         <h2 className="mt-5 border-b pb-2 font-bold">Calculation methodology & assumptions</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600"><li>Each applicant's average annual income is the two-year ITR total divided by two; average monthly income is divided by twelve.</li><li>Retail FOIR is 60% where average monthly income exceeds ₹75,000 and 50% otherwise. MSME FOIR is user-entered.</li><li>Applicant deficits are supported only by another applicant's unused capacity; transferred capacity is deducted from the provider to prevent double counting.</li><li>Indicative principal uses the reducing-balance EMI formula at the entered rate and tenure.</li><li>Zero-obligation and selected-obligation-exclusion scenarios are illustrative only and do not establish legal closure, waiver or lender acceptance.</li></ul>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600"><li>Each applicant's average annual income is the two-year ITR total divided by two; average monthly income is divided by twelve.</li><li>Retail FOIR is based on the combined average monthly income of all applicants: 60% when the combined amount exceeds ₹75,000, and 50% when it is ₹75,000 or less. MSME FOIR is user-entered.</li><li>Applicant deficits are supported only by another applicant's unused capacity; transferred capacity is deducted from the provider to prevent double counting.</li><li>Indicative principal uses the reducing-balance EMI formula at the entered rate and tenure.</li><li>Zero-obligation and selected-obligation-exclusion scenarios are illustrative only and do not establish legal closure, waiver or lender acceptance.</li></ul>
         <p className="mt-5 rounded border p-3 text-xs text-slate-600"><b>Important:</b> This report is an indicative mathematical assessment based on the details entered. It is not a loan sanction, commitment or guarantee. Lenders may restrict co-applicant income aggregation or cross-obligation treatment; actual eligibility depends on the selected bank's current policy, applicant relationships, credit assessment, income verification, property valuation and legal checks. Confirm acceptance of joint income and obligations with the lender before relying on this estimate.</p>
         <footer className="mt-8 border-t pt-3 text-xs text-slate-500">ScoreCare Solutions · Opp. of State Bank of India, Dhemaji Branch, Dhemaji – 787057 · Ph: 8876296246 · scorecare.in</footer>
       </section>
