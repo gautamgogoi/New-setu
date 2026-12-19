@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  Calculator,
   BarChart3,
   BadgeIndianRupee,
   Bell,
@@ -56,6 +57,7 @@ export const ADMIN_NAV: NavItem[] = [
   { label: "Employees", href: "/dashboard/admin/employees", icon: Users },
   { label: "Relationship Managers", href: "/dashboard/admin/rms", icon: UserSquare2 },
   { label: "RM Assignment Rules", href: "/dashboard/admin/rm-assignment", icon: Route, permission: "applications.assign" },
+  { label: "Mortgage Loan Calculator", href: "/dashboard/admin/mortgage-calculator", icon: Calculator },
   { label: "Services", href: "/dashboard/admin/services", icon: FileStack },
   { label: "Add New Service", href: "/dashboard/admin/services/new", icon: PlusCircle, permission: "services.create" },
   { label: "Manage Categories", href: "/dashboard/admin/services/categories", icon: ListChecks, permission: "services.view" },
