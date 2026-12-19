@@ -120,7 +120,7 @@ export default function MortgageLoanCalculatorPage() {
   const printReport = (mode: string) => {
     if (applicants.some((a) => !a.name.trim())) return toast.error("Enter a name for every applicant before preparing reports.");
     setPrintMode(mode);
-    window.setTimeout(() => window.print(), 150);
+    window.setTimeout(async () => { try { if (document.fonts?.ready) await document.fonts.ready; } catch {} window.print(); }, 350);
   };
   React.useEffect(() => {
     const reset = () => setPrintMode(null);
@@ -130,21 +130,21 @@ export default function MortgageLoanCalculatorPage() {
 
   const reportHeader = (title: string) => (
     <header className="border-b-2 border-slate-800 pb-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center"><img src="/images/scorecare-logo.jpg" alt="ScoreCare Solutions — Repair Credit, Build Future" className="h-auto max-h-24 w-auto max-w-[min(100%,420px)] object-contain object-left" /><span className="sr-only">ScoreCare Solutions — Repair Credit, Build Future</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ScoreCareLogo />
         <div className="text-right text-xs text-slate-600"><p>{title}</p><p>Generated: {new Date().toLocaleString("en-IN")}</p></div>
       </div>
     </header>
   );
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-5 overflow-x-hidden">
       <div className="no-print">
         <PageHeader title="Mortgage Loan Calculator" description="Individual and joint mortgage eligibility with applicant-wise obligation sharing." actions={<Button variant="outline" onClick={() => printReport("combined")}><Printer className="mr-2 size-4" />Combined report</Button>} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-4">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
           <Card className="no-print">
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Calculator className="size-5" />Loan selection</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -236,6 +236,10 @@ export default function MortgageLoanCalculatorPage() {
         const adjustedLoan = principalFromEmi(adjusted, annualRate, months);
         return <section key={a.id} className="report-print hidden print:block" data-active={printMode === String(a.id) ? "true" : "false"}>
           {reportHeader("Individual Applicant Assessment")}
+          <section className="report-cover mt-5 flex min-h-[250mm] flex-col justify-between border-2 border-slate-200 p-8">
+            <div><p className="text-xs font-bold uppercase tracking-[0.28em] text-blue-700">ScoreCare Solutions</p><h1 className="mt-10 text-4xl font-black leading-tight text-slate-900">Mortgage Loan<br/>Eligibility Report</h1><p className="mt-4 text-base text-slate-600">Individual applicant assessment and indicative repayment capacity.</p><div className="mt-12 grid grid-cols-2 gap-5 text-sm"><p><b>Applicant</b><br/>{a.name}</p><p><b>Relationship</b><br/>{a.relation}</p><p><b>Mobile</b><br/>{a.mobile || "Not provided"}</p><p><b>Bank</b><br/>{selectedBank}</p><p><b>Loan type</b><br/>{loanType}</p><p><b>Product</b><br/>{product}</p><p><b>Interest / Tenure</b><br/>{annualRate}% · {tenure} years</p><p><b>Report date</b><br/>{new Date().toLocaleDateString("en-IN")}</p></div></div>
+            <div className="border-t border-slate-300 pt-4 text-xs text-slate-600">Prepared by ScoreCare Solutions · Opp. SBI, Dhemaji Branch, Dhemaji – 787057 · 8876296246 · scorecare.in<br/>CONFIDENTIAL CLIENT DOCUMENT</div>
+          </section>
           <h1 className="mt-5 text-xl font-bold">Individual Mortgage Eligibility Report</h1>
           <p className="mt-1 text-xs text-slate-500">Confidential · Indicative assessment only</p>
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p><b>Applicant:</b> {a.name}</p><p><b>Relationship:</b> {a.relation}</p><p><b>Mobile:</b> {a.mobile || "—"}</p><p><b>Bank:</b> {selectedBank}</p><p><b>Loan type:</b> {loanType}</p><p><b>Product:</b> {product}</p><p><b>Rate / Tenure:</b> {annualRate}% / {tenure} years</p></div>
@@ -246,6 +250,14 @@ export default function MortgageLoanCalculatorPage() {
           <h2 className="mt-5 border-b pb-2 font-bold">Applicant obligations & adjustment</h2>
           <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Loan</th><th className="border p-2 text-right">Monthly EMI</th></tr></thead><tbody>{a.obligationItems.length ? a.obligationItems.map((o) => <tr key={o.id}><td className="border p-2">{o.name}</td><td className="border p-2 text-right">{money(Number(o.emi) || 0)}</td></tr>) : <tr><td className="border p-2" colSpan={2}>No existing obligations declared.</td></tr>}<tr><td className="border p-2 font-bold">Total own obligations</td><td className="border p-2 text-right font-bold">{money(a.obligations)}</td></tr></tbody></table>
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p>Own FOIR deficit: <b>{money(a.deficit)}</b></p><p>Joint support received: <b>{money(supportReceived(a.id))}</b></p><p>Unused capacity given to co-applicants: <b>{money(supportProvided(a.id))}</b></p><p>Remaining own capacity after support: <b>{money(adjusted)}</b></p></div>
+          <h2 className="mt-5 border-b pb-2 font-bold">Eligibility scenario comparison</h2>
+          <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Scenario</th><th className="border p-2 text-right">Available EMI</th><th className="border p-2 text-right">Indicative loan</th><th className="border p-2 text-right">Estimated EMI</th></tr></thead><tbody>
+            <tr><td className="border p-2">Current obligations</td><td className="border p-2 text-right">{money(a.standaloneAvailable)}</td><td className="border p-2 text-right">{money(standalone)}</td><td className="border p-2 text-right">{money(emiForPrincipal(standalone, annualRate, months))}</td></tr>
+            <tr><td className="border p-2">Zero obligations</td><td className="border p-2 text-right">{money(a.cap)}</td><td className="border p-2 text-right">{money(principalFromEmi(a.cap, annualRate, months))}</td><td className="border p-2 text-right">{money(emiForPrincipal(principalFromEmi(a.cap, annualRate, months), annualRate, months))}</td></tr>
+            <tr><td className="border p-2">Selected obligations excluded</td><td className="border p-2 text-right">{money(Math.max(0, a.cap - a.comparisonObligations))}</td><td className="border p-2 text-right">{money(principalFromEmi(Math.max(0, a.cap - a.comparisonObligations), annualRate, months))}</td><td className="border p-2 text-right">{money(emiForPrincipal(principalFromEmi(Math.max(0, a.cap - a.comparisonObligations), annualRate, months), annualRate, months))}</td></tr>
+          </tbody></table>
+          <h2 className="mt-5 border-b pb-2 font-bold">Calculation methodology</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600"><li>Average annual income = combined ITR income for the two displayed financial years ÷ 2.</li><li>Average monthly income = average annual income ÷ 12.</li><li>Retail FOIR: 60% above ₹75,000 average monthly income; otherwise 50%. MSME uses the manually entered FOIR.</li><li>Indicative loan amount is derived from available monthly EMI using the reducing-balance repayment formula, entered annual interest rate and tenure.</li><li>Excluded-liability and zero-liability scenarios are hypothetical comparisons, not confirmation that a loan has been closed, waived or removed.</li></ul>
           <h2 className="mt-5 border-b pb-2 font-bold">Individual eligibility</h2>
           <table className="mt-2 w-full border-collapse text-sm"><tbody><tr><td className="border p-2">Standalone available EMI capacity</td><td className="border p-2 text-right">{money(a.standaloneAvailable)}</td></tr><tr><td className="border p-2">Standalone eligible loan amount</td><td className="border p-2 text-right font-bold">{money(standalone)}</td></tr><tr><td className="border p-2">Net capacity after joint support contribution</td><td className="border p-2 text-right">{money(adjusted)}</td></tr><tr><td className="border p-2">Indicative loan value of remaining capacity</td><td className="border p-2 text-right font-bold">{money(adjustedLoan)}</td></tr></tbody></table>
           <p className="mt-5 rounded border p-3 text-xs text-slate-600"><b>Important:</b> This is an indicative calculation, not a loan sanction or approval. Joint support is a mathematical assessment and may be subject to lender rules on co-applicant income, liability and repayment capacity.</p>
@@ -255,31 +267,57 @@ export default function MortgageLoanCalculatorPage() {
 
       <section className="report-print hidden print:block" data-active={printMode === "combined" ? "true" : "false"}>
         {reportHeader("Joint Mortgage Eligibility Assessment")}
+        <section className="report-cover mt-5 flex min-h-[250mm] flex-col justify-between border-2 border-slate-200 p-8">
+          <div><p className="text-xs font-bold uppercase tracking-[0.28em] text-blue-700">ScoreCare Solutions</p><h1 className="mt-10 text-4xl font-black leading-tight text-slate-900">Joint Mortgage<br/>Eligibility Report</h1><p className="mt-4 text-base text-slate-600">Combined applicant assessment, liability adjustment and indicative loan eligibility.</p><div className="mt-12 grid grid-cols-2 gap-5 text-sm"><p><b>Primary applicant</b><br/>{assessed[0]?.name || "Not entered"}</p><p><b>Number of applicants</b><br/>{assessed.length}</p><p><b>Bank</b><br/>{selectedBank}</p><p><b>Loan type</b><br/>{loanType}</p><p><b>Product</b><br/>{product}</p><p><b>Interest / Tenure</b><br/>{annualRate}% · {tenure} years</p><p><b>Report date</b><br/>{new Date().toLocaleDateString("en-IN")}</p><p><b>Report reference</b><br/>SCS-JOINT-{new Date().toISOString().slice(0,10).replace(/-/g,"")}</p></div></div>
+          <div className="border-t border-slate-300 pt-4 text-xs text-slate-600">Prepared by ScoreCare Solutions · Opp. SBI, Dhemaji Branch, Dhemaji – 787057 · 8876296246 · scorecare.in<br/>CONFIDENTIAL CLIENT DOCUMENT</div>
+        </section>
         <h1 className="mt-5 text-xl font-bold">Combined Joint Mortgage Eligibility Report</h1>
         <p className="mt-1 text-xs text-slate-500">Confidential · Indicative assessment only</p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm"><p><b>Bank:</b> {selectedBank}</p><p><b>Loan type:</b> {loanType}</p><p><b>Product:</b> {product}</p><p><b>Interest / Tenure:</b> {annualRate}% / {tenure} years</p><p><b>Number of applicants:</b> {assessed.length}</p></div>
         <h2 className="mt-5 border-b pb-2 font-bold">Applicant-wise income & obligations</h2>
         <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border bg-slate-100 p-2 text-left">Applicant</th><th className="border bg-slate-100 p-2 text-right">Avg. monthly income</th><th className="border bg-slate-100 p-2 text-right">FOIR cap</th><th className="border bg-slate-100 p-2 text-right">Own obligations</th><th className="border bg-slate-100 p-2 text-right">Deficit</th><th className="border bg-slate-100 p-2 text-right">Support in</th><th className="border bg-slate-100 p-2 text-right">Support out</th></tr></thead><tbody>{assessed.map((a) => <tr key={a.id}><td className="border p-2">{a.name} ({a.relation})</td><td className="border p-2 text-right">{money(a.averageMonthly)}</td><td className="border p-2 text-right">{money(a.cap)}</td><td className="border p-2 text-right">{money(a.obligations)}</td><td className="border p-2 text-right">{money(a.deficit)}</td><td className="border p-2 text-right">{money(supportReceived(a.id))}</td><td className="border p-2 text-right">{money(supportProvided(a.id))}</td></tr>)}</tbody></table>
+        <h2 className="mt-5 border-b pb-2 font-bold">Applicant-wise ITR income details</h2>
+        <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Applicant</th><th className="border p-2 text-right">FY {years[0]}</th><th className="border p-2 text-right">FY {years[1]}</th><th className="border p-2 text-right">Average annual</th><th className="border p-2 text-right">Average monthly</th></tr></thead><tbody>{assessed.map((a) => <tr key={a.id}><td className="border p-2">{a.name}</td><td className="border p-2 text-right">{money(a.first)}</td><td className="border p-2 text-right">{money(a.second)}</td><td className="border p-2 text-right">{money(a.averageAnnual)}</td><td className="border p-2 text-right">{money(a.averageMonthly)}</td></tr>)}</tbody></table>
+        <h2 className="mt-5 border-b pb-2 font-bold">Detailed existing EMI schedule</h2>
+        {assessed.map((a) => <div key={a.id} className="mt-3"><p className="mb-1 text-sm font-semibold">{a.name || "Applicant"} · Total {money(a.obligations)} / month</p><table className="w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Loan / liability</th><th className="border p-2 text-right">Monthly EMI</th><th className="border p-2 text-center">Excluded in comparison</th></tr></thead><tbody>{a.obligationItems.length ? a.obligationItems.map((o) => <tr key={o.id}><td className="border p-2">{o.name}</td><td className="border p-2 text-right">{money(Number(o.emi)||0)}</td><td className="border p-2 text-center">{o.excludeFromComparison ? "Yes" : "No"}</td></tr>) : <tr><td className="border p-2" colSpan={3}>No existing obligations declared.</td></tr>}</tbody></table></div>)}
         <h2 className="mt-5 border-b pb-2 font-bold">Capacity transfer details</h2>
         {transfers.length ? <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Capacity provider</th><th className="border p-2 text-left">Applicant supported</th><th className="border p-2 text-right">Monthly capacity transferred</th></tr></thead><tbody>{transfers.map((t, i) => <tr key={i}><td className="border p-2">{assessed.find((a) => a.id === t.fromId)?.name}</td><td className="border p-2">{assessed.find((a) => a.id === t.toId)?.name}</td><td className="border p-2 text-right">{money(t.amount)}</td></tr>)}</tbody></table> : <p className="mt-2 text-sm">No cross-applicant capacity transfer required.</p>}
         <h2 className="mt-5 border-b pb-2 font-bold">Final joint eligibility summary</h2>
         <table className="mt-2 w-full border-collapse text-sm"><tbody><tr><td className="border p-2">Combined average monthly income</td><td className="border p-2 text-right">{money(totalIncome)}</td></tr><tr><td className="border p-2">Combined FOIR cap</td><td className="border p-2 text-right">{money(totalCap)}</td></tr><tr><td className="border p-2">Total existing obligations</td><td className="border p-2 text-right">{money(totalObligations)}</td></tr><tr><td className="border p-2">Total FOIR deficits before transfers</td><td className="border p-2 text-right">{money(totalDeficit)}</td></tr><tr><td className="border p-2">Total unused capacity before transfers</td><td className="border p-2 text-right">{money(totalSurplus)}</td></tr><tr><td className="border p-2 font-bold">Final available EMI capacity</td><td className="border p-2 text-right font-bold">{money(combinedAvailable)}</td></tr><tr><td className="border p-2 font-bold">Indicative eligible loan amount</td><td className="border p-2 text-right font-bold">{money(combinedAmount)}</td></tr><tr><td className="border p-2">Estimated EMI</td><td className="border p-2 text-right">{money(combinedEmi)}</td></tr></tbody></table>
+        <h2 className="mt-5 border-b pb-2 font-bold">Joint eligibility scenario comparison</h2>
+        <table className="mt-2 w-full border-collapse text-sm"><thead><tr><th className="border p-2 text-left">Scenario</th><th className="border p-2 text-right">Obligations</th><th className="border p-2 text-right">Available EMI</th><th className="border p-2 text-right">Indicative loan</th><th className="border p-2 text-right">Estimated EMI</th></tr></thead><tbody>{combinedScenarios.map((s) => <tr key={s.key}><td className="border p-2">{s.title}</td><td className="border p-2 text-right">{money(s.obligations)}</td><td className="border p-2 text-right">{money(s.available)}</td><td className="border p-2 text-right">{money(s.amount)}</td><td className="border p-2 text-right">{money(s.emi)}</td></tr>)}</tbody></table>
+        <h2 className="mt-5 border-b pb-2 font-bold">Calculation methodology & assumptions</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-600"><li>Each applicant's average annual income is the two-year ITR total divided by two; average monthly income is divided by twelve.</li><li>Retail FOIR is 60% where average monthly income exceeds ₹75,000 and 50% otherwise. MSME FOIR is user-entered.</li><li>Applicant deficits are supported only by another applicant's unused capacity; transferred capacity is deducted from the provider to prevent double counting.</li><li>Indicative principal uses the reducing-balance EMI formula at the entered rate and tenure.</li><li>Zero-obligation and selected-obligation-exclusion scenarios are illustrative only and do not establish legal closure, waiver or lender acceptance.</li></ul>
         <p className="mt-5 rounded border p-3 text-xs text-slate-600"><b>Important:</b> This report is an indicative mathematical assessment based on the details entered. It is not a loan sanction, commitment or guarantee. Lenders may restrict co-applicant income aggregation or cross-obligation treatment; actual eligibility depends on the selected bank's current policy, applicant relationships, credit assessment, income verification, property valuation and legal checks. Confirm acceptance of joint income and obligations with the lender before relying on this estimate.</p>
         <footer className="mt-8 border-t pt-3 text-xs text-slate-500">ScoreCare Solutions · Opp. of State Bank of India, Dhemaji Branch, Dhemaji – 787057 · Ph: 8876296246 · scorecare.in</footer>
       </section>
 
       <style jsx global>{`
         @media print {
-          @page { size: A4; margin: 14mm; }
-          body { background: #fff !important; color: #111827 !important; }
+          @page { size: A4; margin: 13mm; }
+          html, body { background: #fff !important; color: #111827 !important; width: 100% !important; overflow: visible !important; }
           body * { visibility: hidden !important; }
-          .report-print { display: none !important; }\n          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
-          .report-print[data-active="true"] { display: block !important; position: absolute; inset: 0; width: 100%; color: #111827; font-size: 10pt; }
+          .report-print { display: none !important; }
+          .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
+          .report-print[data-active="true"] { display: block !important; position: static !important; inset: auto !important; width: 100% !important; color: #111827 !important; font-size: 9.5pt !important; }
+          .report-cover { min-height: 250mm !important; page-break-after: always !important; break-after: page !important; border: 0 !important; }
+          .report-print h1, .report-print h2 { break-after: avoid !important; page-break-after: avoid !important; }
+          .report-print table { width: 100% !important; border-collapse: collapse !important; }
+          .report-print tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+          .report-print th, .report-print td { overflow-wrap: anywhere !important; }
           .no-print { display: none !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
     </div>
   );
+}
+
+function ScoreCareLogo() {
+  return <div className="flex min-w-0 items-center gap-2" aria-label="ScoreCare Solutions">
+    <svg viewBox="0 0 104 104" role="img" aria-label="ScoreCare logo mark" className="h-[58px] w-[58px] shrink-0 print:h-[68px] print:w-[68px]"><defs><linearGradient id="sc-logo-blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#19b7ed"/><stop offset="0.55" stopColor="#0877d1"/><stop offset="1" stopColor="#071d56"/></linearGradient></defs><path d="M88 15C70 2 37 3 19 20 1 37 5 60 26 69l27 11c11 5 10 13 2 17-9 5-25 2-39-6l-9 12c19 13 48 15 67 1 21-15 18-39-6-49L41 43c-9-4-9-12-2-17 9-7 26-5 40 2z" fill="url(#sc-logo-blue)"/><path d="M20 78h12v13H20zm18-10h12v23H38zm18-13h12v36H56z" fill="#fff"/></svg>
+    <div className="min-w-0 leading-none"><div className="whitespace-nowrap text-[clamp(20px,3vw,32px)] font-black tracking-tight text-[#0b2255]">Score<span className="text-[#0b9fe3]">Care</span></div><div className="mt-1 text-center text-[10px] font-semibold tracking-[0.38em] text-[#0b2255]">SOLUTIONS</div><div className="mt-1 whitespace-nowrap text-[8px] font-semibold tracking-[0.08em] text-[#0b2255]">REPAIR CREDIT, BUILD FUTURE!</div></div>
+  </div>;
 }
 
 function ApplicantCard({ applicant, index, years, calc, onChange, onRemove, onAddObligation, onUpdateObligation, onRemoveObligation, transferIn, transferOut, standaloneAmount, adjustedCapacity, adjustedAmount, onIndividualReport }: {
