@@ -296,6 +296,7 @@ export default function MortgageLoanCalculatorPage() {
           .report-print { display: none !important; }
           .report-print[data-active="true"], .report-print[data-active="true"] * { visibility: visible !important; }
           .report-print[data-active="true"] { display: block !important; position: static !important; inset: auto !important; width: 100% !important; color: #111827 !important; font-size: 9.5pt !important; }
+          .report-cover { min-height: 250mm !important; page-break-after: always !important; break-after: page !important; border: 0 !important; }
           .report-print h1, .report-print h2 { break-after: avoid !important; page-break-after: avoid !important; }
           .report-print table { width: 100% !important; border-collapse: collapse !important; }
           .report-print tr { break-inside: avoid !important; page-break-inside: avoid !important; }
