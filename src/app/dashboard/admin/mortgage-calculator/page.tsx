@@ -131,7 +131,7 @@ export default function MortgageLoanCalculatorPage() {
   const reportHeader = (title: string) => (
     <header className="border-b-2 border-slate-800 pb-4">
       <div className="flex items-center justify-between gap-4">
-        <div><div className="text-2xl font-black tracking-wide text-slate-900">SCORECARE</div><div className="text-xs font-semibold tracking-[0.22em] text-slate-600">SOLUTIONS</div><p className="mt-1 text-xs text-slate-500">Credit & Financial Assistance</p></div>
+        <div className="flex min-w-0 items-center"><img src="/images/scorecare-logo.jpg" alt="ScoreCare Solutions — Repair Credit, Build Future" className="h-auto max-h-24 w-auto max-w-[min(100%,420px)] object-contain object-left" /><span className="sr-only">ScoreCare Solutions — Repair Credit, Build Future</span></div>
         <div className="text-right text-xs text-slate-600"><p>{title}</p><p>Generated: {new Date().toLocaleString("en-IN")}</p></div>
       </div>
     </header>
